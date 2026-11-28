@@ -6,7 +6,7 @@
 // Hovering or focusing one shows its name, its cost (missing cards dimmed) and, when it is not
 // possible, why. Phones fold the build buttons behind one "Build" button. Then the trade button.
 // Right: ONE large primary button, "Roll" until the turn can be ended, then "End turn".
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { TL, baseConfig, type Action, type PlayerId, type PlayerView, type Validation } from '@hexgame/engine';
 import { useI18n, resKey, RESOURCE_ORDER } from '../i18n';
 import { validationText } from '../net/errors';
@@ -30,6 +30,8 @@ interface ActionBarProps {
   diceCheat?: boolean;
   /** Expansion build buttons (BuildSlot elements) after the base ones. */
   extraBuild?: ReactNode;
+  /** Expansion follow-up buttons that must stay in view (e.g. the Strongholds bazaar offers). */
+  pills?: ReactNode;
 }
 
 const PLACEHOLDER = { v: 'v:0,0,N', e: 'e:0,0,NE', hex: 'h:0,0' };
@@ -132,6 +134,7 @@ export function ActionBar({
   onOpenTrade,
   diceCheat,
   extraBuild,
+  pills,
 }: ActionBarProps) {
   const { t } = useI18n();
   const me = (view.viewer ?? 'p1') as PlayerId;
@@ -155,6 +158,18 @@ export function ActionBar({
   };
 
   const send = (a: Action) => onAction(a);
+
+  // "End turn" replaces "Roll" in the same spot as soon as the roll is in, so the second click of a
+  // double click (or a double tap) on Roll used to end the turn at once. End turn stays disabled for
+  // a moment after it appears. A layout effect runs before the browser handles the next input.
+  const canEnd = has('endTurn');
+  const [endLocked, setEndLocked] = useState(false);
+  useLayoutEffect(() => {
+    if (!canEnd) return;
+    setEndLocked(true);
+    const id = setTimeout(() => setEndLocked(false), END_TURN_GUARD_MS);
+    return () => clearTimeout(id);
+  }, [canEnd]);
 
   /** Dice cheat: the chosen face of each production die (null = random); reset after each roll. */
   const [pick, setPick] = useState<(number | null)[]>([null, null]);
@@ -292,6 +307,7 @@ export function ActionBar({
             {t('act_moveBlocker')}
           </Button>
         )}
+        {pills}
 
 
         <div className="act-group act-trade">
@@ -331,11 +347,12 @@ export function ActionBar({
       </div>
 
       <div className="act-group act-primary">
-        {has('endTurn') ? (
+        {canEnd ? (
           <Button
             variant="primary"
             // Nothing left to build or play: remind the player to pass the turn.
             className={legal.some((a) => BUILD_LIKE.has(a.t)) ? undefined : 'pulse'}
+            disabled={endLocked}
             onClick={() => send({ t: 'endTurn', player: me })}
           >
             <img className="btn-badge" src={art2dUrl('ui', 'end-turn')} alt="" width={34} height={34} draggable={false} /> <span className="lbl-full">{t('act_endTurn')}</span>
@@ -355,6 +372,9 @@ export function ActionBar({
     </div>
   );
 }
+
+/** How long End turn ignores clicks after it took the Roll button's place (a double click is < 500 ms). */
+const END_TURN_GUARD_MS = 700;
 
 /** Actions that still make the turn worth staying in (trades and moves of wardens do not count). */
 const BUILD_LIKE = new Set([
