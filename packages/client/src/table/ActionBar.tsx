@@ -30,6 +30,8 @@ interface ActionBarProps {
   diceCheat?: boolean;
   /** Expansion build buttons (BuildSlot elements) after the base ones. */
   extraBuild?: ReactNode;
+  /** Expansion follow-up buttons that must stay in view (e.g. the Strongholds bazaar offers). */
+  pills?: ReactNode;
 }
 
 const PLACEHOLDER = { v: 'v:0,0,N', e: 'e:0,0,NE', hex: 'h:0,0' };
@@ -132,6 +134,7 @@ export function ActionBar({
   onOpenTrade,
   diceCheat,
   extraBuild,
+  pills,
 }: ActionBarProps) {
   const { t } = useI18n();
   const me = (view.viewer ?? 'p1') as PlayerId;
@@ -304,6 +307,7 @@ export function ActionBar({
             {t('act_moveBlocker')}
           </Button>
         )}
+        {pills}
 
 
         <div className="act-group act-trade">

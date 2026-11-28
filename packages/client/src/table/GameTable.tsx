@@ -142,6 +142,17 @@ export function GameTable({ view, legal, onAction, events, validate, errors, onE
     setSheetOpen(false); // phones: a pick from the panel needs the board in view
     setChoice(cands.length > 0 ? { cands, title, mandatory: false } : null);
   };
+  // Strongholds bazaar: once the card is played its offers are a follow-up of this turn. Open the
+  // chooser at once (declared after the reset effect above, so it runs after it on the same legal
+  // list); the action bar keeps a button for the next offers.
+  const bazaarOffers = useMemo(() => legal.filter((a) => a.t === 'sh:bazaarOffer'), [legal]);
+  const hadBazaar = useRef(false);
+  useEffect(() => {
+    const has = bazaarOffers.length > 0;
+    if (has && !hadBazaar.current) startChoice(bazaarOffers, t('shact_bazaarOffer'));
+    hadBazaar.current = has;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [bazaarOffers]);
   const pickValue = (value: unknown) =>
     setChoice((c) => {
       const s = c ? nextStage(c.cands) : null;
@@ -518,6 +529,12 @@ export function GameTable({ view, legal, onAction, events, validate, errors, onE
         {hl && <HlBuildSlots view={view} hl={hl} legal={legal} onAction={onAction} onDialog={setHlDialog} />}
       </>
     ) : undefined;
+  const pills =
+    bazaarOffers.length > 0 ? (
+      <Button variant="primary" className="act-pill pulse" data-sh="bazaarOffer" onClick={() => startChoice(bazaarOffers, t('shact_bazaarOffer'))}>
+        {t('shact_bazaarOffer')}
+      </Button>
+    ) : undefined;
   // Under each player's name: what the expansions track per player.
   const seatExtra =
     sh || tl || hl
@@ -660,6 +677,7 @@ export function GameTable({ view, legal, onAction, events, validate, errors, onE
               }}
               diceCheat={diceCheat}
               extraBuild={extraBuild}
+              pills={pills}
             />
           </div>
         </div>
