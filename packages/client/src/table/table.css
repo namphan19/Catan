@@ -504,41 +504,50 @@
   color: #fff;
 }
 
-/* ---------- Narration (former toasts): one line over the hand ---------- */
+/* ---------- Toasts: parchment cards in the bottom-left corner, above the build buttons ----------
+   PO 2026-11-28: the event news (cards received, played, built, traded...) is back as the old
+   toast cards (pre-HUD look) instead of one white line over the hand; each stays 6 s (ui/Toast.tsx).
+   Newest at the bottom, older ones stack upwards. */
 .toast-stack {
   position: absolute;
-  left: 50%;
-  bottom: 186px;
-  z-index: 18;
+  left: 22px;
+  bottom: 132px;
+  z-index: 40;
   display: flex;
   flex-direction: column;
-  align-items: center;
-  gap: 2px;
+  align-items: flex-start;
+  gap: 6px;
   width: max-content;
-  max-width: min(700px, calc(100% - 40px));
-  transform: translateX(-50%);
+  max-width: min(340px, calc(100% - 44px));
   pointer-events: none;
 }
 
 .toast {
-  padding: 1px 8px;
-  color: #f7ecd2;
-  font-size: 1.12rem;
-  font-style: italic;
-  text-align: center;
-  text-shadow: 0 1px 5px rgba(0, 0, 0, 0.95), 0 0 14px rgba(0, 0, 0, 0.6);
+  border: 2px solid var(--ink);
+  border-radius: 8px;
+  background: var(--parchment);
+  padding: 6px 12px;
+  color: var(--ink);
+  font-size: 0.92rem;
+  line-height: 1.35;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35);
   animation: toast-in 0.25s ease;
 }
-.toast:not(:last-child) {
-  opacity: 0.6;
-  font-size: 0.98rem;
+.toast .resicon,
+.toast svg,
+.toast img {
+  vertical-align: -3px;
 }
+
 .toast-error {
-  color: #ffb4a3;
+  border-color: var(--danger);
+  color: var(--danger);
   font-weight: 600;
 }
+
 .toast-gold {
-  color: #f2d27a;
+  border-color: var(--gold);
+  background: #f1dc92;
   font-weight: 600;
 }
 
@@ -1362,9 +1371,6 @@
     min-height: 54px;
     padding: 0 20px;
     font-size: 1.05rem;
-  }
-  .toast-stack {
-    bottom: 158px;
   }
   .sidecol {
     width: 264px;

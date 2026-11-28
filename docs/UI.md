@@ -103,8 +103,9 @@ The frontend must fall back to simple shapes when an asset file is missing (asse
    covers, a kind you have none of is a narrow dashed slot, +N/-N on change); development cards are a
    small fan where the hovered or tapped card rises and its neighbours slide aside, a playable card
    has a gold ring and, lifted, a Play button (no "Play a card" pills in the bar) and
-   ONE primary button on the right (Roll or End turn). Events read as a one-line narration over the hand
-   (former toasts). The price card is gone (costs live in the build buttons). Number tokens carry
+   ONE primary button on the right (Roll or End turn). Events (cards received, played, built, traded...) are
+   parchment toasts in the bottom-left corner above the build buttons (PO 2026-11-28, the pre-HUD look),
+   newest at the bottom, each on screen 6 s (at most 4 at once; extra ones wait for a free slot). The price card is gone (costs live in the build buttons). Number tokens carry
    probability pips; hexes that just produced pulse. Winner overlay.
    Strongholds on the HUD: raid lane under the dice (fleet on a dotted lane, raiders vs defence), the
    viewer's three improvement tracks on the right edge (a click opens a tray with costs, perks, capitals
