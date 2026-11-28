@@ -86,7 +86,7 @@ export function GameTable({ view, legal, onAction, events, validate, errors, onE
   const reveals = useReveals();
   const pushReveal = reveals.push;
   const [pending, setPending] = useState<Pending>(null);
-  const [tradeTab, setTradeTab] = useState<TradeTab>('bank');
+  const [tradeTab, setTradeTab] = useState<TradeTab>('players');
   const [tradeOpen, setTradeOpen] = useState<TradeTab | null>(null);
   const [cardOpen, setCardOpen] = useState<PickCard | null>(null);
   const [helpOpen, setHelpOpen] = useState(false);

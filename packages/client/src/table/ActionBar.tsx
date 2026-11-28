@@ -298,7 +298,7 @@ export function ActionBar({
           <Button
             className={`hud-round act-trade-btn${tradeHot ? ' hot pulse' : ''}`}
             tip={tradeHot ? t('tradeBadge') : tradeOk ? undefined : reason('bankTrade')}
-            onClick={() => onOpenTrade(tradeHot || view.trade ? 'players' : 'bank')}
+            onClick={() => onOpenTrade('players') /* PO 2026-11-28: player trade is the default tab */}
           >
             <img src={art2dUrl('ui', 'trade')} alt="" width={36} height={36} draggable={false} />
             <span className="act-lbl">{t('act_trade')}</span>
