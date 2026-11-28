@@ -42,7 +42,7 @@ export function TradeDialog({ view, legal, validate, onAction, tab, setTab, onCl
   return (
     <Dialog title={t('dlg_tradeTitle')} onClose={onClose} docked={docked}>
       <nav className="tabs" role="tablist" aria-label={t('dlg_tradeTitle')}>
-        {(['bank', 'players'] as const).map((k) => (
+        {(['players', 'bank'] as const).map((k) => (
           <button
             key={k}
             type="button"

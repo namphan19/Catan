@@ -3,7 +3,7 @@
 import * as fs from 'fs';
 import * as path from 'path';
 import { test, expect, type Page } from '@playwright/test';
-import { VI, actionButton, captureErrors, clearHover, confirmCover, playSetupUntilRoll, shotPath, setPlayers, setSeed, openLogBox } from './helpers';
+import { VI, actionButton, captureErrors, checkBankGrid, clearHover, confirmCover, playSetupUntilRoll, shotPath, setPlayers, setSeed, openLogBox } from './helpers';
 
 const fixture = (name: string) => fs.readFileSync(path.resolve(__dirname, '..', 'fixtures', name), 'utf8');
 
@@ -346,5 +346,13 @@ test('portrait: resources are stacks in one row; a tapped development card rises
   await expect(page.locator('.actionbar .btn-play')).toHaveCount(0);
   await expectFitsScreen(page);
   await page.screenshot({ path: shotPath('mobile-hand-cards.png', testInfo.project.name) });
+  expect(errors()).toEqual([]);
+});
+
+test('portrait: the bank tab uses the same card grid as the player tab', async ({ page }, testInfo) => {
+  const errors = captureErrors(page);
+  await loadFixture(page, 'strongholds-active.json');
+  await checkBankGrid(page, false, shotPath('mobile-trade-bank.png', testInfo.project.name));
+  await expectFitsScreen(page);
   expect(errors()).toEqual([]);
 });

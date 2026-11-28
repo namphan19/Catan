@@ -1,6 +1,7 @@
 // Shared helpers for the UI smoke suite: console-error capture, pass-device cover
 // handling, and the setup-phase click loop.
 import type { Page, ConsoleMessage, Locator } from '@playwright/test';
+import { expect } from '@playwright/test';
 import * as path from 'path';
 
 /** Repo-root docs/qa/screenshots (tablet and mobile shots go in a subfolder of that name). */
@@ -207,4 +208,41 @@ export async function openLogBox(page: Page): Promise<void> {
 /** Toggle a mode card: base, sh (Strongholds), tl (Tidelands), hl (Highlands). */
 export async function pickMode(page: Page, mode: 'base' | 'sh' | 'tl' | 'hl'): Promise<void> {
   await page.locator(`.hub-mode[data-mode="${mode}"]`).click();
+}
+
+// Trade dialog: the bank tab must lay its cards on the same grid as the player tab (PO 2026-11-28).
+/** Card centres of the first row of cards in a dialog section, rounded. */
+async function cardCentres(page: Page, sel: string) {
+  return page.locator(sel).evaluateAll((els) =>
+    els.map((e) => {
+      const r = e.getBoundingClientRect();
+      return { x: Math.round(r.left + r.width / 2), y: Math.round(r.top) };
+    }));
+}
+
+const cardRows = (cells: { y: number }[]) => new Set(cells.map((c) => Math.round(c.y / 10))).size;
+
+/** Opens the trade dialog and checks the bank tab against the player tab; `oneRow` when all 8 must fit. */
+export async function checkBankGrid(page: Page, oneRow: boolean, shot: string): Promise<void> {
+  await page.locator('.act-trade .btn').first().click();
+  const dialog = page.getByRole('dialog');
+  await expect(dialog.getByRole('tab', { name: 'Người chơi' })).toHaveAttribute('aria-selected', 'true');
+  await expect(page.locator('.tcard-give .tcard')).toHaveCount(8);
+  const players = await cardCentres(page, '.tcard-give .tcard');
+
+  await dialog.getByRole('tab', { name: 'Ngân hàng' }).click();
+  const bankCards = page.locator('.trade-bank .bank-row').first().locator('.bank-card');
+  await expect(bankCards).toHaveCount(8);
+  const bank = await cardCentres(page, '.trade-bank .bank-row >> nth=0 >> .bank-card');
+
+  // Same number of rows, and each card in the same column as its player-tab twin.
+  expect(cardRows(bank)).toBe(cardRows(players));
+  bank.forEach((c, i) => expect(Math.abs(c.x - players[i].x)).toBeLessThanOrEqual(2));
+  if (oneRow) expect(cardRows(bank)).toBe(1);
+  expect(await page.locator('.dialog-body').evaluate((e) => e.scrollWidth > e.clientWidth)).toBe(false);
+
+  await clearHover(page);
+  await page.screenshot({ path: shot });
+  await dialog.locator('.dialog-head .btn-icon').click();
+  await expect(dialog).toBeHidden();
 }
