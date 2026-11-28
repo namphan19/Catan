@@ -107,9 +107,7 @@ export function TrackRail({
         aria-label={t('sh_improve')}
         onClick={() => setOpen((o) => !o)}
       >
-        <svg className="sh-rail-icon" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
-          <path d="M5 20V11M12 20V6M19 20V14M9 6l3-3 3 3" />
-        </svg>
+        <img className="sh-rail-icon" src={art2dUrl('ui', 'upgrade')} alt="" width={36} height={36} draggable={false} />
         <span className="sh-rail-title">
           <span className="lg">{t('sh_improve')}</span>
           <span className="sm">{t('shhud_improveShort')}</span>
