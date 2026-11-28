@@ -1114,10 +1114,12 @@
 
 /* Bank trade: the painted cards themselves, best rate on each. */
 .bank-row {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  gap: 8px;
+  /* Same grid as the player composer (.tcard-row) so both tabs line up: one straight row when it fits
+     (8 kinds on iPad too), otherwise even columns instead of a ragged flex wrap. */
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(54px, 1fr));
+  gap: 10px 6px;
+  padding-top: 8px;
 }
 .bank-card {
   position: relative;
@@ -1125,7 +1127,7 @@
   flex-direction: column;
   align-items: center;
   gap: 4px;
-  width: 78px;
+  min-width: 0;
   padding: 0;
   border: 0;
   background: none;
@@ -1135,8 +1137,9 @@
 .bank-card-face {
   position: relative;
   display: block;
-  width: 64px;
-  height: 90px;
+  width: 100%;
+  max-width: 64px;
+  aspect-ratio: 5 / 7;
   border-radius: 8px;
   box-shadow: 0 3px 8px rgba(59, 47, 47, 0.3);
   transition: transform 0.12s ease, box-shadow 0.12s ease;
@@ -1229,16 +1232,7 @@
     width: 34px;
     height: 34px;
   }
-  .bank-row {
-    justify-content: center;
-  }
-  .bank-card {
-    width: 60px;
-  }
-  .bank-card-face {
-    width: 52px;
-    height: 73px;
-  }
+  .bank-row,
   .tcard-row {
     gap: 8px 4px;
   }
