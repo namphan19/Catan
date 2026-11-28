@@ -207,7 +207,7 @@ def clear_grey_checker(img, max_sat=14, min_lum=70):
     return img
 
 
-GREY_CHECKER = ('trade', 'buy-card')
+GREY_CHECKER = ('trade', 'buy-card', 'build', 'upgrade')
 
 
 def ui(src, name):

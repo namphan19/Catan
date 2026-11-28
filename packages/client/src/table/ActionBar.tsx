@@ -13,7 +13,7 @@ import { validationText } from '../net/errors';
 import { Button } from '../ui/Button';
 import { playerColor } from '../ui/colors';
 import { ResourceIcon } from '../ui/ResourceIcon';
-import { PieceIcon, UiIcon } from '../ui/Icon';
+import { PieceIcon } from '../ui/Icon';
 import { art2dUrl } from '../board/assets';
 
 export type Pending = 'placeSettlement' | 'placeRoad' | 'buildCity' | 'moveBlocker' | 'tl:buildShip' | null;
@@ -225,7 +225,7 @@ export function ActionBar({
             aria-expanded={buildOpen}
             onClick={() => setBuildOpen((o) => !o)}
           >
-            <UiIcon name="build" size={22} />
+            <img src={art2dUrl('ui', 'build')} alt="" width={33} height={33} draggable={false} />
             <span className="act-lbl">{t('act_build')}</span>
           </button>
           <div className="act-group act-build" data-open={buildOpen ? 'true' : undefined} onClick={(e) => {
