@@ -174,8 +174,17 @@
   .act-build-toggle {
     display: inline-flex !important;
   }
+  /* Something can be built: the same gold ring as an affordable build button. */
+  .act-build-toggle.ready {
+    box-shadow: 0 0 0 2px var(--hud-gold), 0 6px 16px rgba(0, 0, 0, 0.45);
+  }
   .act-build {
     display: none;
+  }
+  /* The open menu lives in the foot (z-index 16): lift the foot over the bottom-left toasts
+     (z-index 40), which otherwise cover the last rows of the menu. */
+  .table-bottom:has(.act-build[data-open='true']) {
+    z-index: 41;
   }
   .act-build[data-open='true'] {
     display: flex;

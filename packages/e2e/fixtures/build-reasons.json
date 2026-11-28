@@ -1,0 +1,266 @@
+{
+ "init": {
+  "seed": "tab-1",
+  "playerCount": 2,
+  "layout": "standard",
+  "rulesetIds": [
+   "base"
+  ],
+  "vpToWin": 10,
+  "extraBuild": false,
+  "largeTableMode": "normal",
+  "firstPlayer": "p1"
+ },
+ "actions": [
+  {
+   "t": "placeSettlement",
+   "player": "p1",
+   "v": "v:-1,-1,N"
+  },
+  {
+   "t": "placeRoad",
+   "player": "p1",
+   "e": "e:-1,-1,NE"
+  },
+  {
+   "t": "placeSettlement",
+   "player": "p2",
+   "v": "v:-1,-1,S"
+  },
+  {
+   "t": "placeRoad",
+   "player": "p2",
+   "e": "e:-1,0,NW"
+  },
+  {
+   "t": "placeSettlement",
+   "player": "p2",
+   "v": "v:-1,0,S"
+  },
+  {
+   "t": "placeRoad",
+   "player": "p2",
+   "e": "e:-1,1,NW"
+  },
+  {
+   "t": "placeSettlement",
+   "player": "p1",
+   "v": "v:-1,1,S"
+  },
+  {
+   "t": "placeRoad",
+   "player": "p1",
+   "e": "e:-1,2,NW"
+  },
+  {
+   "t": "roll",
+   "player": "p1",
+   "dice": [
+    6,
+    6
+   ]
+  },
+  {
+   "t": "endTurn",
+   "player": "p1"
+  },
+  {
+   "t": "roll",
+   "player": "p2",
+   "dice": [
+    2,
+    2
+   ]
+  },
+  {
+   "t": "endTurn",
+   "player": "p2"
+  },
+  {
+   "t": "roll",
+   "player": "p1",
+   "dice": [
+    3,
+    3
+   ]
+  },
+  {
+   "t": "endTurn",
+   "player": "p1"
+  },
+  {
+   "t": "roll",
+   "player": "p2",
+   "dice": [
+    2,
+    3
+   ]
+  },
+  {
+   "t": "endTurn",
+   "player": "p2"
+  },
+  {
+   "t": "roll",
+   "player": "p1",
+   "dice": [
+    6,
+    4
+   ]
+  },
+  {
+   "t": "endTurn",
+   "player": "p1"
+  },
+  {
+   "t": "roll",
+   "player": "p2",
+   "dice": [
+    2,
+    1
+   ]
+  },
+  {
+   "t": "endTurn",
+   "player": "p2"
+  },
+  {
+   "t": "roll",
+   "player": "p1",
+   "dice": [
+    6,
+    6
+   ]
+  },
+  {
+   "t": "endTurn",
+   "player": "p1"
+  },
+  {
+   "t": "roll",
+   "player": "p2",
+   "dice": [
+    2,
+    2
+   ]
+  },
+  {
+   "t": "endTurn",
+   "player": "p2"
+  },
+  {
+   "t": "roll",
+   "player": "p1",
+   "dice": [
+    3,
+    3
+   ]
+  },
+  {
+   "t": "endTurn",
+   "player": "p1"
+  },
+  {
+   "t": "roll",
+   "player": "p2",
+   "dice": [
+    2,
+    3
+   ]
+  },
+  {
+   "t": "endTurn",
+   "player": "p2"
+  },
+  {
+   "t": "roll",
+   "player": "p1",
+   "dice": [
+    6,
+    4
+   ]
+  },
+  {
+   "t": "endTurn",
+   "player": "p1"
+  },
+  {
+   "t": "roll",
+   "player": "p2",
+   "dice": [
+    2,
+    1
+   ]
+  },
+  {
+   "t": "endTurn",
+   "player": "p2"
+  },
+  {
+   "t": "roll",
+   "player": "p1",
+   "dice": [
+    6,
+    6
+   ]
+  },
+  {
+   "t": "endTurn",
+   "player": "p1"
+  },
+  {
+   "t": "roll",
+   "player": "p2",
+   "dice": [
+    2,
+    2
+   ]
+  },
+  {
+   "t": "endTurn",
+   "player": "p2"
+  },
+  {
+   "t": "roll",
+   "player": "p1",
+   "dice": [
+    3,
+    3
+   ]
+  },
+  {
+   "t": "endTurn",
+   "player": "p1"
+  },
+  {
+   "t": "roll",
+   "player": "p2",
+   "dice": [
+    2,
+    3
+   ]
+  },
+  {
+   "t": "endTurn",
+   "player": "p2"
+  },
+  {
+   "t": "roll",
+   "player": "p1",
+   "dice": [
+    6,
+    4
+   ]
+  },
+  {
+   "t": "bankTrade",
+   "player": "p1",
+   "give": {
+    "fiber": 4
+   },
+   "get": {
+    "clay": 1
+   }
+  }
+ ]
+}

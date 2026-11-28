@@ -150,10 +150,18 @@ export function ActionBar({
     const probe = probeAction(tt, me);
     const v = validate(probe);
     if (v.ok) return t('act_unavailable');
-    // The probe uses a placeholder spot, so a location error only means "affordable, but no
-    // valid spot anywhere": say that, with what to do about it.
-    if (LOCATION_CODES.has(v.code) && (tt === 'placeSettlement' || tt === 'placeRoad' || tt === 'buildCity'))
+    // Too few cards: the button card lists what is missing ("Missing 1 Wool, ...") instead.
+    if (v.code === 'CANNOT_AFFORD' && hand) return undefined;
+    // The probe uses a placeholder spot, and the engine checks the spot before the cost, so a
+    // location error says nothing about the cards. Missing cards first: no reason here lets the
+    // button card show "Missing ..." instead. Otherwise it means "affordable, but no valid spot
+    // anywhere": say that, with what to do about it.
+    const item = SPOT_ITEM[tt];
+    if (LOCATION_CODES.has(v.code) && item) {
+      const cost = baseConfig.costs[item] as Record<string, number>;
+      if (hand && Object.entries(cost).some(([r, n]) => (hand[r] ?? 0) < n)) return undefined;
       return t(`act_noSpot_${tt}`);
+    }
     return validationText(v.code, t);
   };
 
@@ -381,6 +389,13 @@ const BUILD_LIKE = new Set([
   'placeRoad', 'placeSettlement', 'buildCity', 'buyCard', 'playCard',
   'sh:improve', 'sh:rampart', 'sh:recruit', 'sh:promote', 'sh:activate', 'sh:play',
 ]);
+
+/** Build actions whose probe uses a placeholder spot, with the cost item each one pays. */
+const SPOT_ITEM: Record<string, 'road' | 'settlement' | 'city'> = {
+  placeRoad: 'road',
+  placeSettlement: 'settlement',
+  buildCity: 'city',
+};
 
 const LOCATION_CODES = new Set([
   'BAD_VERTEX', 'BAD_EDGE', 'DISTANCE_RULE', 'NOT_CONNECTED', 'OCCUPIED', 'NOT_YOUR_SETTLEMENT',
