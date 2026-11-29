@@ -309,11 +309,16 @@ export function Blocker({ hexId }: { hexId: string }) {
 export function PiecesLayer({ pieces, graph }: { pieces: Pieces; graph: Graph }) {
   return (
     <g className="pieces">
+      {/* data-piece-owner: lets the board fade everyone else's pieces (hovering a seat). */}
       {Object.entries(pieces.roads).map(([e, player]) => (
-        <Road key={e} edge={e as EdgeId} player={player} graph={graph} />
+        <g key={e} data-piece-owner={player}>
+          <Road edge={e as EdgeId} player={player} graph={graph} />
+        </g>
       ))}
       {Object.entries(pieces.buildings).map(([v, b]) => (
-        <Building key={v} v={v as VertexId} kind={b.kind} player={b.owner} />
+        <g key={v} data-piece-owner={b.owner}>
+          <Building v={v as VertexId} kind={b.kind} player={b.owner} />
+        </g>
       ))}
     </g>
   );

@@ -1,8 +1,8 @@
 // Full-screen cover between hot-seat actors so hands stay hidden.
 import { useEffect } from 'react';
 import { useI18n } from '../i18n';
-import { playerColor, playerEmblem } from '../ui/colors';
-import { Emblem } from '../ui/Emblem';
+import { playerColor } from '../ui/colors';
+import { SeatDot } from '../ui/SeatDot';
 import { Button } from '../ui/Button';
 
 interface PassDeviceCoverProps {
@@ -28,9 +28,9 @@ export function PassDeviceCover({ name, playerId, onReady }: PassDeviceCoverProp
     <div className="cover" role="dialog" aria-modal="true" aria-label={t('cover_title')}>
       <div className="cover-card" style={{ borderColor: playerColor(playerId) }}>
         <p className="cover-title">{t('cover_title')}</p>
-        {/* ink text: the emblem and the card border carry the seat colour (ivory p3 is unreadable on parchment) */}
+        {/* ink text: the colour disc and the card border carry the seat colour (ivory p3 is unreadable on parchment) */}
         <p className="cover-name">
-          <Emblem id={playerEmblem(playerId)} size={40} color={playerColor(playerId)} />
+          <SeatDot seat={playerId} size={34} />
           {name}
         </p>
         <Button variant="primary" onClick={onReady}>

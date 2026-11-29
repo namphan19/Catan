@@ -45,6 +45,12 @@ export function HelpDialog({ view, onClose }: { view: PlayerView; onClose: () =>
 
         <h3>{t('help_boardTitle')}</h3>
         <p>{t('help_board')}</p>
+
+        <h3>{t('help_keysTitle')}</h3>
+        <p>{t('help_keys')}</p>
+
+        <h3>{t('help_shortcutsTitle')}</h3>
+        <p className="help-keys">{t('help_shortcuts')}</p>
       </div>
       <div className="dialog-actions">
         <button type="button" className="btn btn-primary" onClick={onClose}>

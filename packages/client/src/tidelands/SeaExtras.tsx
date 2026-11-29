@@ -24,7 +24,7 @@ function useIcon(name: string | undefined): string | null {
  * straight above, bow to the left) rotated to the edge and centred on it, so it sits in the seam
  * without the skew a rotated side-view sprite had. The angle is folded into (-90, 90].
  */
-function Cog({ graph, e, owner, war }: { graph: Graph; e: EdgeId; owner: PlayerId; war?: boolean }) {
+export function Cog({ graph, e, owner, war }: { graph: Graph; e: EdgeId; owner: PlayerId; war?: boolean }) {
   const g = edgeGeom(graph, e);
   const s = SIZE * 0.36;
   const a = ((g.angle % 180) + 180) % 180;

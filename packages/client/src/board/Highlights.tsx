@@ -13,7 +13,19 @@ export interface Highlights {
 
 export const EMPTY_HIGHLIGHTS: Highlights = { vertices: new Set(), edges: new Set(), hexes: new Set() };
 
-export function HighlightsLayer({ hl, graph }: { hl: Highlights; graph: Graph }) {
+export function HighlightsLayer({
+  hl,
+  graph,
+  labels,
+  hot,
+}: {
+  hl: Highlights;
+  graph: Graph;
+  /** Short text inside a highlighted corner (e.g. the pips of a settlement spot). */
+  labels?: ReadonlyMap<string, string>;
+  /** The best of the labelled corners: drawn stronger. */
+  hot?: ReadonlySet<string>;
+}) {
   return (
     <g className="highlights" aria-hidden="true">
       {[...hl.hexes].map((h) => (
@@ -27,7 +39,16 @@ export function HighlightsLayer({ hl, graph }: { hl: Highlights; graph: Graph })
       ))}
       {[...hl.vertices].map((v) => {
         const p = vertexPos(v as VertexId);
-        return <circle key={`v${v}`} cx={p.x} cy={p.y} r={SIZE * 0.22} className="hl-vertex" />;
+        const label = labels?.get(v);
+        if (!label) return <circle key={`v${v}`} cx={p.x} cy={p.y} r={SIZE * 0.22} className="hl-vertex" />;
+        return (
+          <g key={`v${v}`} className={hot?.has(v) ? 'hl-spot hot' : 'hl-spot'} transform={`translate(${p.x} ${p.y})`}>
+            <circle r={SIZE * 0.22} className="hl-vertex" />
+            <text textAnchor="middle" dominantBaseline="central" className="hl-label">
+              {label}
+            </text>
+          </g>
+        );
       })}
       {[...(hl.chosen ?? [])].map((id) => {
         const p = id.startsWith('e:') ? edgeMid(graph, id as EdgeId) : id.startsWith('v:') ? vertexPos(id as VertexId) : null;

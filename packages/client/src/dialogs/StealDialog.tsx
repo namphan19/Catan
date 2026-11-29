@@ -2,8 +2,8 @@
 import type { Action, PlayerView } from '@hexgame/engine';
 import { useI18n } from '../i18n';
 import { useName } from '../shell/names';
-import { playerColor, playerEmblem } from '../ui/colors';
-import { Emblem } from '../ui/Emblem';
+import { playerColor } from '../ui/colors';
+import { SeatDot } from '../ui/SeatDot';
 import { Dialog } from '../ui/Dialog';
 import { Button } from '../ui/Button';
 
@@ -36,7 +36,7 @@ export function StealDialog({ view, legal, onAction, onClose }: StealDialogProps
                   onClick={() => onAction(a)}
                   style={{ borderColor: playerColor(target) }}
                 >
-                  <Emblem id={playerEmblem(target)} size={18} color={playerColor(target)} />
+                  <SeatDot seat={target} size={18} />
                   <span className="target-name">{name(target)}</span>
                   <span className="target-count">
                     {t('dlg_stealCards', { n: view.players.find((p) => p.id === target)?.handCount ?? 0 })}

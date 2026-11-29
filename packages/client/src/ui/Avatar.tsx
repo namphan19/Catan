@@ -1,8 +1,8 @@
 // Player portrait in a round frame ringed in the seat colour. Without a portrait (a lobby seat that
-// has not picked yet) the seat emblem stands in, so a seat is never identified by colour alone.
+// has not picked yet) a disc in the seat colour stands in (PO 2026-11-29: no per-seat emblems).
 import { AVATARS, type AvatarId } from '../net/protocol';
 import { playerColor, playerEmblem, SEAT_EMBLEMS } from './colors';
-import { Emblem } from './Emblem';
+import { SeatDot } from './SeatDot';
 
 export const avatarUrl = (id: AvatarId): string => `/assets/avatar/${id}.webp`;
 
@@ -19,7 +19,7 @@ export function Avatar({
   title,
 }: {
   id: AvatarId | undefined;
-  /** Seat id: the ring colour and the emblem fallback. */
+  /** Seat id: the ring colour and the colour-disc fallback. */
   seat: string;
   size?: number;
   title?: string;
@@ -35,7 +35,7 @@ export function Avatar({
       {id ? (
         <img src={avatarUrl(id)} alt="" width={size} height={size} draggable={false} />
       ) : (
-        <Emblem id={playerEmblem(seat)} size={Math.round(size * 0.55)} color={color} />
+        <SeatDot seat={seat} size={Math.round(size * 0.5)} />
       )}
     </span>
   );

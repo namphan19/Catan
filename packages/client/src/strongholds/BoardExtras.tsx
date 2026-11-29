@@ -14,8 +14,8 @@ const PARCHMENT = 'var(--parchment)';
 const SHADOW = { filter: 'drop-shadow(0 1.5px 1.2px rgba(27, 21, 18, 0.5))' };
 
 /** Small parchment badge with the warden's rank number. */
-function RankBadge({ x, y, level }: { x: number; y: number; level: number }) {
-  const r = SIZE * 0.11;
+function RankBadge({ x, y, level, size = 0.11 }: { x: number; y: number; level: number; size?: number }) {
+  const r = SIZE * size;
   return (
     <g className="sh-rank" transform={`translate(${x} ${y})`}>
       <circle r={r} fill={PARCHMENT} stroke={INK} strokeWidth={1.4} />
@@ -26,7 +26,8 @@ function RankBadge({ x, y, level }: { x: number; y: number; level: number }) {
   );
 }
 
-/** A heater shield; the fill shows the owner, bars show the rank, a faded look means inactive. */
+/** Painted helm per rank (plume and base in the owner's colour); fallback: a heater shield whose fill
+ *  shows the owner, bars show the rank, a faded look means inactive. */
 function Warden({ v, owner, level, active }: { v: string; owner: string; level: number; active: boolean }) {
   const { t } = useI18n();
   const name = useName();
@@ -35,26 +36,36 @@ function Warden({ v, owner, level, active }: { v: string; owner: string; level: 
   const color = playerColor(owner);
   const shield = `M ${-s} ${-s} H ${s} V ${s * 0.15} Q ${s} ${s * 0.95} 0 ${s * 1.3} Q ${-s} ${s * 0.95} ${-s} ${s * 0.15} Z`;
   const label = `${t('sh_warden')} ${t('sh_rank', { n: level })} · ${name(owner)} · ${t(active ? 'sh_active' : 'sh_inactive')}`;
-  const painted = useSprite('warden');
-  if (painted) {
-    const h = SIZE * 0.8;
-    // Inactive = standing down: desaturated on a dashed parchment base; active = full colour on
-    // a gold ring. Both stay clearly visible (a faded figure vanished on light players/terrain).
+  const rank = Math.min(Math.max(level, 1), 3);
+  const body = useSprite(`warden-${rank}`);
+  const tint = useSprite(`warden-${rank}-tint`);
+  if (body && tint) {
+    // One painted helm per rank (plain steel, gold trim, gold crown); all three share one canvas
+    // with the wooden base at the bottom, so the base sits on the intersection for every rank.
+    // The plume and the base are drawn again on top in the owner's colour (tint layer).
+    // Active = solid gold ring, inactive = dashed parchment ring. The owner colour is never faded:
+    // at board size a faded plume/base turned pastel and the owner could no longer be told apart.
+    const h = SIZE * 0.95;
+    const w = (h * 216) / 332;
+    const top = -h * 0.88;
     return (
       <g className={`sh-warden${active ? ' active' : ' inactive'}`} transform={`translate(${p.x} ${p.y})`} data-owner={owner} data-level={level}>
         <ellipse
-          rx={s * 1.25}
-          ry={s * 0.55}
-          cy={h * 0.3}
+          rx={w * 0.5}
+          ry={w * 0.2}
+          cy={h * 0.04}
           fill={active ? 'rgba(201, 162, 39, 0.35)' : 'rgba(243, 233, 210, 0.75)'}
           stroke={active ? 'var(--gold)' : INK}
           strokeWidth={active ? 3 : 1.4}
           strokeDasharray={active ? undefined : '3 2'}
         />
-        <g style={active ? SHADOW : { filter: `${SHADOW.filter} saturate(0.35) brightness(1.08)` }}>
-          <Sprite name="warden" x={-h / 2} y={-h * 0.62} width={h} height={h} owner={owner} />
+        <g transform="scale(-1 1)">
+          <g style={SHADOW}>
+            <Sprite name={`warden-${rank}`} x={-w / 2} y={top} width={w} height={h} />
+          </g>
+          <Sprite name={`warden-${rank}-tint`} x={-w / 2} y={top} width={w} height={h} owner={owner} />
         </g>
-        <RankBadge x={h * 0.3} y={h * 0.24} level={level} />
+        <RankBadge x={w * 0.42} y={h * 0.02} level={level} size={0.085} />
         <title>{label}</title>
       </g>
     );

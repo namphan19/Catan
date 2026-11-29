@@ -8,8 +8,8 @@ import { baseConfig, type PlayerId, type PlayerView } from '@hexgame/engine';
 import { useI18n } from '../i18n';
 import { useAvatar, useName } from '../shell/names';
 import { assetUrl } from '../board/assets';
-import { playerColor, playerEmblem, playerInk } from '../ui/colors';
-import { Emblem } from '../ui/Emblem';
+import { playerColor, playerInk } from '../ui/colors';
+import { SeatDot } from '../ui/SeatDot';
 import { Avatar } from '../ui/Avatar';
 import { HandIcon, UiIcon } from '../ui/Icon';
 import { awardKey } from './describe';
@@ -18,10 +18,13 @@ import { actorsOf } from './StatusBanner';
 export function PlayerCards({
   view,
   onSelect,
+  onHover,
   extra,
 }: {
   view: PlayerView;
   onSelect?: (id: PlayerId) => void;
+  /** Pointing at a seat (mouse hover or keyboard focus): the board fades the other players' pieces. */
+  onHover?: (id: PlayerId | null) => void;
   /** Expansion line under the name (Strongholds: improvement levels). */
   extra?: (id: PlayerId) => ReactNode;
 }) {
@@ -51,6 +54,10 @@ export function PlayerCards({
             className={`seat${me ? ' me' : ''}${acting ? ' acting' : ''}`}
             style={{ '--seat': color, '--seat-text': playerInk(p.id) } as React.CSSProperties}
             onClick={() => onSelect?.(p.id)}
+            onPointerEnter={(e) => e.pointerType === 'mouse' && onHover?.(p.id)}
+            onPointerLeave={() => onHover?.(null)}
+            onFocus={() => onHover?.(p.id)}
+            onBlur={() => onHover?.(null)}
             aria-haspopup={onSelect ? 'dialog' : undefined}
             aria-label={`${name(p.id)}. ${t('stat_vp', { n: vp, m: view.init.vpToWin })}. ${t('stat_hand')}: ${p.handCount}. ${t('stat_cards')}: ${p.cardCount}.${acting ? ` ${t('turnTag')}.` : ''}`}
           >
@@ -59,10 +66,8 @@ export function PlayerCards({
               <span className="seat-vp" title={t('stat_vp', { n: vp, m: view.init.vpToWin })}>
                 {vp}
               </span>
-              {/* Emblem badge: the seat is never told apart by colour alone. */}
-              <span className="seat-emblem">
-                <Emblem id={playerEmblem(p.id)} size={11} color={color} />
-              </span>
+              {/* Colour badge (PO 2026-11-29: the seat colour replaces the per-seat emblem). */}
+              <SeatDot seat={p.id} size={18} className="seat-badge" />
               {awards.length > 0 && (
                 <span className="seat-awards">
                   {awards.map(([award]) => (

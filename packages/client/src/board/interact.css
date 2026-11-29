@@ -1,0 +1,199 @@
+/* Direct play on the board (PO 2026-11-29): Board.tsx (snap, ghost, drag, inspect, harbors) and
+   table/BoardActions.tsx (spot rings, hint marks, the spot menu, steal badges). */
+
+.highlights { pointer-events: none; }
+/* Board spots take focus for the keyboard: no browser box around them (focus-visible keeps a gold ring). */
+.hit:focus,
+.ba-hit:focus,
+.harbor-hit:focus,
+.ba-steal:focus { outline: none; }
+/* A long press on the board inspects a hex: no text selection or iOS callout on top of it. */
+.board-svg { -webkit-touch-callout: none; user-select: none; -webkit-user-select: none; }
+.hit:focus-visible {
+  outline: none;
+  fill: rgba(201, 162, 39, 0.35);
+  stroke: rgba(232, 196, 103, 0.95);
+}
+
+/* Settlement picks: the pips of each spot inside its gold dot, the best ones brighter. */
+.hl-label {
+  font-size: 15px;
+  font-weight: 800;
+  fill: var(--ink);
+  pointer-events: none;
+}
+.hl-spot.hot .hl-vertex {
+  fill-opacity: 0.95;
+  stroke: #fff6e0;
+  stroke-width: 3;
+}
+
+/* Mouse preview of the piece a click would place. */
+.board-ghost { opacity: 0.6; pointer-events: none; }
+
+/* Dragging a piece (or a build out of its button). */
+.board-drag { pointer-events: none; }
+.board-drag-ghost { opacity: 0.92; filter: drop-shadow(0 6px 6px rgba(0, 0, 0, 0.45)); }
+.board-drag-dot { fill: var(--gold); stroke: var(--ink); stroke-width: 2; }
+.board-drop { fill: rgba(232, 196, 103, 0.35); stroke: #fff6e0; stroke-width: 4; }
+.board-drop-hex { fill: rgba(232, 196, 103, 0.3); }
+body.board-dragging,
+body.board-dragging * { cursor: grabbing !important; user-select: none; }
+/* Build buttons can be dragged onto the board outside the phone layout: no browser scroll there. */
+@media (min-width: 641px) and (min-height: 521px), (min-width: 1001px) {
+  .build-btn { touch-action: none; }
+}
+.build-kbd {
+  margin-left: 6px;
+  padding: 0 5px;
+  border: 1px solid currentColor;
+  border-radius: 4px;
+  font: 600 0.72rem/1.4 ui-monospace, monospace;
+  opacity: 0.75;
+  vertical-align: 1px;
+}
+
+/* Inspecting a hex: every tile with the same number lights up, a card tells who collects. */
+.hex-same {
+  fill: rgba(255, 236, 170, 0.2);
+  stroke: #ffe9a8;
+  stroke-width: 3;
+  pointer-events: none;
+  filter: drop-shadow(0 0 6px rgba(255, 233, 168, 0.8));
+}
+.hex-same.main { stroke-width: 5; }
+.board-inspect {
+  position: absolute;
+  z-index: 30;
+  pointer-events: none;
+  width: max-content;
+  max-width: min(320px, 78vw);
+  padding: 8px 11px;
+  background: var(--parchment);
+  border: 2px solid var(--ink);
+  border-radius: 10px;
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.4);
+  color: var(--ink);
+  font-size: 0.9rem;
+  animation: ba-pop 120ms ease-out;
+}
+.hx-head { display: flex; align-items: center; gap: 6px; font-size: 1rem; }
+.hx-pips { color: var(--danger); font-size: 0.6rem; letter-spacing: 1px; }
+.hx-sub { margin: 4px 0 6px; font-style: italic; }
+.hx-list { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; }
+.hx-list li { display: flex; flex-wrap: wrap; align-items: center; gap: 3px 10px; }
+.hx-list li.main .hx-tile { font-weight: 700; }
+.hx-tile { display: inline-flex; align-items: center; gap: 4px; min-width: 6.5em; }
+.hx-blocked { color: var(--danger); font-size: 0.8em; }
+.hx-owners { display: inline-flex; flex-wrap: wrap; gap: 3px 10px; }
+.hx-owner { display: inline-flex; align-items: center; gap: 3px; }
+.hx-swatch { display: inline-block; width: 10px; height: 10px; border: 1px solid var(--ink); border-radius: 50%; }
+.hx-count { display: inline-flex; align-items: center; }
+.hx-none { opacity: 0.65; font-style: italic; }
+
+/* Harbors the viewer can trade through: a breathing ring, a tap opens the bank trade. */
+.harbor-hit {
+  fill: transparent;
+  stroke: rgba(232, 196, 103, 0.9);
+  stroke-width: 3;
+  stroke-dasharray: 6 5;
+  cursor: pointer;
+  pointer-events: all;
+  animation: ba-breathe 1.6s ease-in-out infinite alternate;
+}
+.harbor-hit:hover,
+.harbor-hit:focus-visible { fill: rgba(232, 196, 103, 0.25); stroke: #fff6e0; outline: none; }
+
+/* Spots with actions: a ring on the viewer's pieces, a mark on the empty spots (hints on). */
+.ba-hit { fill: transparent; stroke: transparent; cursor: pointer; pointer-events: all; }
+.ba-piece { stroke-width: 3; }
+.ba-layer.hints .ba-piece {
+  stroke: #f2d27a;
+  stroke-width: 3.5;
+  stroke-dasharray: 7 4;
+  animation: ba-breathe 1.6s ease-in-out infinite alternate;
+}
+.ba-piece:hover,
+.ba-piece:focus-visible { stroke: rgba(232, 196, 103, 0.95); outline: none; }
+.ba-piece.open {
+  stroke: #e8c467;
+  stroke-width: 4;
+  stroke-dasharray: none;
+  animation: none;
+  filter: drop-shadow(0 0 6px rgba(232, 196, 103, 0.9));
+}
+.ba-dot { fill: #fff3cf; stroke: var(--ink); stroke-width: 2.5; pointer-events: none; animation: ba-breathe 1.6s ease-in-out infinite alternate; }
+.ba-dash-halo { stroke: rgba(27, 21, 18, 0.6); stroke-width: 9; stroke-linecap: round; pointer-events: none; }
+.ba-dash { stroke: #fff3cf; stroke-width: 5; stroke-linecap: round; pointer-events: none; animation: ba-breathe 1.6s ease-in-out infinite alternate; }
+.ba-empty:hover .ba-dot,
+.ba-empty.open .ba-dot { fill: var(--gold); opacity: 1; }
+.ba-empty:hover .ba-dash,
+.ba-empty.open .ba-dash { stroke: var(--gold); opacity: 1; animation: none; }
+.ba-empty:hover .ba-dot,
+.ba-empty.open .ba-dot { animation: none; }
+.ba-spot:focus-visible { stroke: #e8c467; stroke-width: 3; outline: none; }
+@keyframes ba-breathe { from { opacity: 0.5; } to { opacity: 1; } }
+@keyframes ba-pop { from { opacity: 0; scale: 0.9; } }
+
+/* The open spot's actions, fanned around it (finger-sized whatever the zoom). */
+.ba-menu { position: absolute; z-index: 25; width: 0; height: 0; }
+.ba-menu-btn {
+  position: absolute;
+  left: -23px;
+  top: -23px;
+  width: 46px;
+  height: 46px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: #f3e9d2;
+  color: var(--ink);
+  box-shadow: 0 0 0 3px #e8c467, 0 6px 14px rgba(0, 0, 0, 0.5);
+  font: inherit;
+  cursor: pointer;
+  animation: ba-menu-in 160ms ease-out;
+}
+.ba-menu-btn:hover,
+.ba-menu-btn:focus-visible { background: #fffaf0; outline: none; box-shadow: 0 0 0 4px #e8c467, 0 0 16px rgba(232, 196, 103, 0.8); }
+.ba-menu-glyph { display: grid; place-items: center; height: 100%; font-size: 1.3rem; font-weight: 700; line-height: 1; }
+.ba-menu-glyph img { display: block; filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.35)); }
+.ba-menu-label {
+  position: absolute;
+  top: 50%;
+  left: calc(100% + 8px);
+  display: inline-flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  transform: translateY(-50%);
+  color: #fff6e0;
+  font-size: 1rem;
+  font-style: italic;
+  font-weight: 600;
+  white-space: nowrap;
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.95), 0 0 10px rgba(0, 0, 0, 0.7);
+  pointer-events: none;
+}
+.ba-menu-btn.left .ba-menu-label { left: auto; right: calc(100% + 8px); align-items: flex-end; }
+.ba-cost { display: inline-flex; gap: 1px; filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.8)); }
+@keyframes ba-menu-in { from { opacity: 0; scale: 0.6; } }
+
+/* After a 7: the players you can rob, as badges over their buildings. */
+.ba-steal { cursor: pointer; }
+.ba-steal-disc { stroke: #fff6e0; stroke-width: 3; filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.55)); }
+.ba-steal-pulse { fill: rgba(232, 196, 103, 0.3); stroke: #e8c467; stroke-width: 3; animation: ba-breathe 0.9s ease-in-out infinite alternate; }
+.ba-steal-pill { fill: rgba(27, 21, 18, 0.85); stroke: #e8c467; stroke-width: 1.5; }
+.ba-steal-name { fill: #fff6e0; font-weight: 700; }
+.ba-steal:hover .ba-steal-disc,
+.ba-steal:focus-visible .ba-steal-disc { stroke: #e8c467; stroke-width: 5; }
+.ba-steal:focus-visible { outline: none; }
+
+.board-hints.on { color: #e8c467; }
+
+@media (prefers-reduced-motion: reduce) {
+  .ba-layer.hints .ba-piece,
+  .ba-dot,
+  .ba-dash,
+  .harbor-hit,
+  .ba-steal-pulse { animation: none; }
+}
