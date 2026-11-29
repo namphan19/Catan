@@ -230,10 +230,11 @@ export function Board({ layout, board, pieces, highlights, onVertex, onEdge, onH
     setTf((prev) => clampTf({ ...prev, s: Math.min(MAX_SCALE, Math.max(MIN_SCALE, prev.s * f)) }));
   };
 
-  // Painted, seamless sea (art2d) in large tiles; flat sea colour until it has loaded.
+  // Painted, seamless sea (art2d, 1024 px, lighting flattened in tools/art/build.py) in large
+  // tiles so the repeat is hard to spot; flat sea colour until it has loaded.
   const seaPath = art2dUrl('terrain', 'sea');
   const seaOk = useAssets([seaPath])[seaPath];
-  const seaTile = SIZE * 4.2;
+  const seaTile = SIZE * 8.4;
 
   // Sea frame (PO request): one ring of sea tiles all around the island, like the frame of a
   // physical board, so the map reads as one rounded board. Harbors are tiles of this ring
