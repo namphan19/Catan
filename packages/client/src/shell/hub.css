@@ -17,7 +17,7 @@
   background-color: #163f48;
   background-image: radial-gradient(ellipse at 30% 35%, rgba(8, 16, 20, 0.15), rgba(8, 16, 20, 0.72) 75%),
     url('/assets/art2d/terrain/sea.webp');
-  background-size: auto, 300px;
+  background-size: auto, 600px;
 }
 
 /* ---------- Header: brand | tabs | language ---------- */

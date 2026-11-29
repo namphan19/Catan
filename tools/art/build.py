@@ -68,22 +68,34 @@ def terrain(src, name):
     save(img, 'terrain', name, quality=84)
 
 
-def sea(src):
-    img = Image.open(src).convert('RGB').resize((512, 512), Image.LANCZOS)
-    w, h = img.size
-    shifted = ImageChops.offset(img, w // 2, h // 2)
-    # Weight 1 in the middle, 0 on the borders: borders come from the shifted copy, whose
-    # wrap-around seam sits in the middle where the original takes over -> tileable.
-    mask = Image.new('L', (w, h))
-    px = mask.load()
-    for y in range(h):
-        for x in range(w):
-            a = 1 - abs(2 * x / (w - 1) - 1)
-            b = 1 - abs(2 * y / (h - 1) - 1)
-            m = min(a, b)
-            px[x, y] = int(255 * m * m * (3 - 2 * m))
-    mask = mask.filter(ImageFilter.GaussianBlur(6))
-    save(Image.composite(img, shifted, mask), 'terrain', 'sea', quality=82)
+def sea(src, size=1024):
+    """Seamless sea for the board's SVG pattern.
+
+    1. Flatten the lighting: the generated image is brighter top-left and darker bottom-right,
+       so repeated tiles read as a grid of squares. Subtract a heavy blur (the light gradient)
+       and add back its mean colour: the wave detail stays, the gradient goes.
+    2. Four-way offset blend with smooth sin^2 windows: every point mixes the image shifted by
+       (0|w/2, 0|h/2); each copy's wrap-around seam sits where its weight is 0, so there is no
+       seam at the border and no hard cross in the middle (the old min()-mask left one)."""
+    import numpy as np
+
+    img = Image.open(src).convert('RGB').resize((size, size), Image.LANCZOS)
+    a = np.asarray(img, dtype=np.float32)
+    low = np.asarray(img.filter(ImageFilter.GaussianBlur(size // 10)), dtype=np.float32)
+    a = a - low + low.reshape(-1, 3).mean(axis=0)
+
+    w = h = size
+    wx = np.sin(np.pi * np.arange(w) / w) ** 2
+    wy = np.sin(np.pi * np.arange(h) / h) ** 2
+    wx, wy = wx[None, :, None], wy[:, None, None]
+    sx = np.roll(a, w // 2, axis=1)
+    sy = np.roll(a, h // 2, axis=0)
+    sxy = np.roll(sx, h // 2, axis=0)
+    out = a * wx * wy + sx * (1 - wx) * wy + sy * wx * (1 - wy) + sxy * (1 - wx) * (1 - wy)
+    # Blending four copies softens contrast a little: stretch it back around the mean.
+    mean = out.reshape(-1, 3).mean(axis=0)
+    out = (out - mean) * 1.15 + mean
+    save(Image.fromarray(np.clip(out, 0, 255).astype(np.uint8)), 'terrain', 'sea', quality=80)
 
 
 def piece(src, name):
