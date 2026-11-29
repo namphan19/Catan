@@ -186,9 +186,22 @@ button {
   z-index: 30;
 }
 
-.tipwrap:hover::after,
-.tipwrap:focus-within::after {
+/* Mouse hover and keyboard focus only (see .build-slot in table/table.css): no hover tip on touch
+   screens, where a tap on a disabled control shows it instead (.tip-open, useTapTip). */
+@media (hover: hover) and (pointer: fine) {
+  .tipwrap:hover::after {
+    opacity: 1;
+  }
+}
+.tipwrap:has(:focus-visible)::after,
+.tipwrap.tip-open::after {
   opacity: 1;
+}
+.tipwrap > :disabled {
+  pointer-events: none;
+}
+.tipwrap:has(> :disabled) {
+  cursor: not-allowed;
 }
 
 /* ---------- Panels / fieldsets ---------- */
