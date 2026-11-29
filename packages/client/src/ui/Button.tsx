@@ -16,7 +16,7 @@ export function Button({ variant = 'ghost', tip, children, className, ...rest }:
       {children}
     </button>
   );
-  return tip ? <Tooltip tip={tip}>{btn}</Tooltip> : btn;
+  return tip ? <Tooltip tip={tip} disabled={!!rest.disabled}>{btn}</Tooltip> : btn;
 }
 
 /** Small labelled group used in dialogs and panels. */

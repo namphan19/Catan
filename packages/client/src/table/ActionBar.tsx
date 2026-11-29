@@ -3,8 +3,8 @@
 // validateAction (passed by the shell), translated by error code (BUG-QA-03). No rules logic here.
 //
 // Left: round icon-only build buttons (road / settlement / city / card, plus expansion builds).
-// Hovering or focusing one shows its name, its cost (missing cards dimmed) and, when it is not
-// possible, why. Phones fold the build buttons behind one "Build" button. Then the trade button.
+// Hovering (mouse) or keyboard focus shows its name, its cost (missing cards dimmed) and, when it
+// is not possible, why. Touch screens build at the first tap; a tap on a disabled one shows the card. Phones fold the build buttons behind one "Build" button. Then the trade button.
 // Right: ONE large primary button, "Roll" until the turn can be ended, then "End turn".
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { TL, baseConfig, type Action, type PlayerId, type PlayerView, type Validation } from '@hexgame/engine';
@@ -15,6 +15,7 @@ import { playerColor } from '../ui/colors';
 import { ResourceIcon } from '../ui/ResourceIcon';
 import { PieceIcon } from '../ui/Icon';
 import { art2dUrl } from '../board/assets';
+import { useTapTip } from '../ui/useTapTip';
 
 export type Pending = 'placeSettlement' | 'placeRoad' | 'buildCity' | 'moveBlocker' | 'tl:buildShip' | null;
 
@@ -85,8 +86,12 @@ export function BuildSlot({
     .map(([r, n]) => `${n} ${t(resKey(r))}`)
     .join(', ');
   const can = marks.length > 0 && marks.every((m) => m.ok);
+  const tap = useTapTip(!enabled);
   return (
-    <span className={`build-slot${can ? ' affordable' : ''}`}>
+    <span
+      className={`build-slot${can ? ' affordable' : ''}${tap.open ? ' tip-open' : ''}`}
+      onPointerDown={tap.onPointerDown}
+    >
       <button
         type="button"
         className={`btn build-btn${pressed ? ' active' : ''}`}

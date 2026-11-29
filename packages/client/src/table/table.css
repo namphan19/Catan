@@ -705,9 +705,24 @@
   pointer-events: none;
   transition: opacity 0.12s ease;
 }
-.build-slot:hover .build-tip,
-.build-slot:focus-within .build-tip {
+/* Mouse hover only: on a touch screen a hover card made the first tap only show it and the second
+   tap build (tablets wide enough for this layout). Touch: a tap on a disabled button shows it
+   (.tip-open, useTapTip). Keyboard: :focus-visible (a click or a tap focuses without it). */
+@media (hover: hover) and (pointer: fine) {
+  .build-slot:hover .build-tip {
+    opacity: 1;
+  }
+}
+.build-slot:has(:focus-visible) .build-tip,
+.build-slot.tip-open .build-tip {
   opacity: 1;
+}
+/* A disabled button swallows the tap: let it reach the slot (useTapTip) instead. */
+.build-btn:disabled {
+  pointer-events: none;
+}
+.build-slot:has(> .build-btn:disabled) {
+  cursor: not-allowed;
 }
 .build-tip b {
   font-size: 1.05rem;
