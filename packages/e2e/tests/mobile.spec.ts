@@ -356,3 +356,55 @@ test('portrait: the bank tab uses the same card grid as the player tab', async (
   await expectFitsScreen(page);
   expect(errors()).toEqual([]);
 });
+
+test('portrait: a tap on your piece fans its actions around it, inside the screen; a long press inspects a tile', async ({ page }, testInfo) => {
+  const errors = captureErrors(page);
+  await loadFixture(page, 'strongholds-warden.json');
+  // Hint marks on the spots p2 can build on, a ring on their warden.
+  expect(await page.locator('.ba-layer.hints .ba-empty').count()).toBeGreaterThan(0);
+  await page.locator('.ba-piece.sh-warden-hit').tap({ force: true });
+  const menu = page.locator('.ba-menu');
+  await expect(menu.locator('.ba-menu-btn[data-sh-warden="activate"]')).toBeVisible();
+  await page.waitForTimeout(250); // 160 ms pop-in
+  // Every button and label of the ring stays inside the screen.
+  for (const el of await menu.locator('.ba-menu-btn, .ba-menu-label').all()) {
+    const b = (await el.boundingBox())!;
+    expect(b.x).toBeGreaterThanOrEqual(0);
+    expect(b.x + b.width).toBeLessThanOrEqual(page.viewportSize()!.width);
+  }
+  await page.screenshot({ path: shotPath('mobile-board-menu.png', testInfo.project.name) });
+  await menu.locator('.ba-menu-btn[data-sh-warden="activate"]').tap();
+  await expect(menu).toHaveCount(0);
+
+  // A long press on a number token opens the tile card (touch has no hover).
+  const tok = (await page.locator('.token').nth(3).boundingBox())!;
+  const cdp = await page.context().newCDPSession(page);
+  const at = { x: tok.x + tok.width / 2, y: tok.y + tok.height / 2 };
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [at] });
+  await expect(page.locator('.board-inspect')).toBeVisible();
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  await page.screenshot({ path: shotPath('mobile-board-inspect.png', testInfo.project.name) });
+  // The next tap anywhere closes it.
+  await page.locator('.board-area').tap({ position: { x: 20, y: 200 } });
+  await expect(page.locator('.board-inspect')).toHaveCount(0);
+  expect(errors()).toEqual([]);
+});
+
+// PO 2026-11-29: the expansion panel pins beside the board only on desktops / tablets; on phones a
+// column leaves the board too little room (checked on screenshots), so the drawer has no pin there.
+for (const [orientation, size] of [
+  ['portrait', { width: 390, height: 844 }],
+  ['landscape', { width: 844, height: 390 }],
+] as const) {
+  test(`${orientation}: the expansion drawer has no pin on phones`, async ({ page }) => {
+    const errors = captureErrors(page);
+    await page.setViewportSize(size);
+    await loadFixture(page, 'tidelands-scatteredIsles-both.json');
+    await page.locator('.sheet-toggle').tap();
+    const panel = page.locator('.sidecol');
+    await expect(panel).toBeVisible();
+    await expect(panel.locator('.sheet-close')).toBeVisible();
+    await expect(panel.locator('.sheet-pin')).toHaveCount(0);
+    expect(errors()).toEqual([]);
+  });
+}

@@ -387,8 +387,12 @@
     bottom: -5px;
     font-size: 0.82rem;
   }
-  .seat-emblem {
-    display: none;
+  .seat-badge {
+    width: 14px !important;
+    height: 14px !important;
+    left: -3px;
+    bottom: -2px;
+    border-width: 1.5px;
   }
   .seat-award {
     width: 22px;
@@ -607,7 +611,6 @@
     height: 22px;
     font-size: 0.78rem;
   }
-  .seat-emblem,
   .seat-tag,
   .seat-sub,
   .sh-seat-levels {

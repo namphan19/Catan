@@ -260,6 +260,17 @@ button {
   line-height: 1;
 }
 
+/* Seat colour disc (ui/SeatDot.tsx): ink ring + pale halo so ivory and dark seats both show. */
+.seat-dot {
+  display: inline-block;
+  flex: none;
+  box-sizing: border-box;
+  border-radius: 50%;
+  border: 2px solid #3b2f2f;
+  box-shadow: 0 0 0 1.5px rgba(243, 233, 210, 0.85);
+  vertical-align: middle;
+}
+
 .resicon {
   display: inline-grid;
   place-items: center;

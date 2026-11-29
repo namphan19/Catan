@@ -9,6 +9,8 @@ export const vi: Record<string, string> = {
   cost_ready: 'Đủ tài nguyên',
   sheet_open: 'Bảng mở rộng',
   sheet_close: 'Đóng',
+  sheet_pin: 'Ghim bảng cạnh bàn chơi',
+  sheet_unpin: 'Bỏ ghim bảng',
   langToggle: 'English',
 
   // Home screen
@@ -188,6 +190,19 @@ export const vi: Record<string, string> = {
   board_edge: 'Cạnh',
   board_hex: 'Ô',
   board_here: 'tại {id}',
+  board_hints: 'Gợi ý trên bàn cờ (H)',
+  board_spotMenu: 'Hành động tại đây',
+  board_harborTrade: 'Đổi bài với ngân hàng qua cảng {r}:1',
+  board_inspectRoll: 'Khi đổ {n} (khoảng {p}% số lần đổ):',
+  board_inspectPips: '{n} trên 36 cách đổ ra số này',
+  board_inspectNone: 'chưa ai xây',
+  board_inspectNoToken: 'Ô này không có số, không sản xuất.',
+  board_blocked: 'bị Kẻ cướp chặn',
+  help_keysTitle: 'Chơi trực tiếp trên bàn cờ',
+  help_keys:
+    'Chạm vào quân của bạn (làng, thành phố, thuyền, vệ binh) hoặc một dấu gợi ý để xem bạn làm được gì ở đó. Chạm gần một vị trí đang sáng là đủ, không cần trúng chính xác. Kéo nút xây hoặc thuyền, vệ binh thả vào chỗ mới (máy tính, máy tính bảng). Rê chuột lên số, nhấn giữ hoặc bấm chuột phải vào một ô để xem ô nào cùng số và ai đang ăn. Rê chuột lên một người chơi để làm nổi các quân của họ. Chạm vào cảng của bạn để đổi bài với ngân hàng.',
+  help_shortcutsTitle: 'Phím tắt',
+  help_shortcuts: 'R đường · S làng · C thành phố · B thuyền · D mua thẻ · T đổi bài · H bật/tắt gợi ý · Space đổ xúc xắc / kết thúc lượt · Esc hủy',
 
   // Hand
   hand_title: 'Bài của bạn',
@@ -578,5 +593,5 @@ export const vi: Record<string, string> = {
     'Hiệp sĩ: dời Kẻ cướp và cướp 1 thẻ. Xây đường: đặt {roads} con đường miễn phí. Năm sung túc: lấy {take} tài nguyên tùy chọn từ ngân hàng. Độc quyền: mọi người khác đưa bạn toàn bộ một loại tài nguyên. Điểm chiến thắng: 1 ĐP. Thẻ vừa mua phải chờ lượt sau mới dùng được; mỗi lượt chỉ dùng 1 thẻ.',
   help_boardTitle: 'Trên bàn cờ',
   help_board:
-    'Các chấm dưới mỗi số cho biết số đó dễ ra đến đâu: càng nhiều chấm càng hay ra (số đỏ hay ra nhất). Muốn xây: bấm nút ở thanh dưới rồi bấm vào vị trí đang sáng; Esc để hủy. Lăn chuột để phóng to, kéo để di chuyển bàn cờ; ở bàn cờ 3D kéo chuột phải (hoặc giữ Ctrl rồi kéo) để xoay.',
+    'Các chấm dưới mỗi số cho biết số đó dễ ra đến đâu: càng nhiều chấm càng hay ra (số đỏ hay ra nhất). Muốn xây: bấm nút ở thanh dưới rồi bấm vào vị trí đang sáng (hoặc chạm thẳng vào bàn cờ, xem bên dưới); Esc để hủy. Lăn chuột để phóng to, kéo để di chuyển bàn cờ; ở bàn cờ 3D kéo chuột phải (hoặc giữ Ctrl rồi kéo) để xoay.',
 };

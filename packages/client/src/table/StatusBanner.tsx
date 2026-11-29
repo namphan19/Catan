@@ -4,8 +4,7 @@
 import type { Action, PlayerId, PlayerView } from '@hexgame/engine';
 import { useI18n } from '../i18n';
 import { useName } from '../shell/names';
-import { playerColor, playerEmblem } from '../ui/colors';
-import { Emblem } from '../ui/Emblem';
+import { SeatDot } from '../ui/SeatDot';
 import type { TFn, NameFn } from './describe';
 
 type PendingPick = 'placeSettlement' | 'placeRoad' | 'buildCity' | 'moveBlocker' | 'tl:buildShip' | null;
@@ -51,7 +50,7 @@ export function actorsOf(view: PlayerView): PlayerId[] {
 export interface Status {
   /** True when the viewer has something to do. */
   mine: boolean;
-  /** Whose emblem to show next to the sentence. */
+  /** Whose colour disc to show next to the sentence. */
   who: PlayerId | null;
   text: string;
   /** True when a voluntary board pick is armed and can be cancelled. */
@@ -128,7 +127,7 @@ export function StatusBanner({
   const st = prompt ? { ...base, mine: true, who: view.viewer, text: prompt } : base;
   return (
     <div className="status-banner" data-mine={st.mine ? 'true' : 'false'} role="status" aria-live="polite">
-      {st.who && <Emblem id={playerEmblem(st.who)} size={22} color={playerColor(st.who)} />}
+      {st.who && <SeatDot seat={st.who} size={18} />}
       <span className="status-text">{st.text}</span>
       {st.cancellable && (
         <button type="button" className="btn btn-ghost status-cancel" onClick={onCancel}>

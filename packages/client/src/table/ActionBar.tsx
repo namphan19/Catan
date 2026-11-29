@@ -16,6 +16,7 @@ import { ResourceIcon } from '../ui/ResourceIcon';
 import { PieceIcon } from '../ui/Icon';
 import { art2dUrl } from '../board/assets';
 import { useTapTip } from '../ui/useTapTip';
+import { BOARD_DRAG_START } from '../board/Board';
 
 export type Pending = 'placeSettlement' | 'placeRoad' | 'buildCity' | 'moveBlocker' | 'tl:buildShip' | null;
 
@@ -59,6 +60,7 @@ export function BuildSlot({
   pressed,
   onClick,
   data,
+  kbd,
 }: {
   icon: ReactNode;
   label: string;
@@ -72,6 +74,8 @@ export function BuildSlot({
   pressed?: boolean;
   onClick: () => void;
   data?: string;
+  /** Keyboard shortcut, shown in the hover card. */
+  kbd?: string;
 }) {
   const { t } = useI18n();
   const list = cost ? units(cost) : [];
@@ -106,7 +110,10 @@ export function BuildSlot({
         <span className="act-lbl">{label}</span>
       </button>
       <span className="build-tip" role="tooltip">
-        <b>{label}</b>
+        <b>
+          {label}
+          {kbd && <kbd className="build-kbd">{kbd}</kbd>}
+        </b>
         {note && <small>{note}</small>}
         {marks.length > 0 && (
           <span className="build-tip-cost">
@@ -206,6 +213,13 @@ export function ActionBar({
     };
   }, [buildOpen]);
 
+  // A build dragged out of the folded menu onto the board: the menu gets out of the way.
+  useEffect(() => {
+    const close = () => setBuildOpen(false);
+    window.addEventListener(BOARD_DRAG_START, close);
+    return () => window.removeEventListener(BOARD_DRAG_START, close);
+  }, []);
+
   const toggle = (p: Exclude<Pending, null>) => setPending(pending === p ? null : p);
 
   const mustRespond = has('respondTrade');
@@ -246,6 +260,7 @@ export function ActionBar({
               pressed={pending === 'placeRoad'}
               onClick={() => toggle('placeRoad')}
               data="road"
+              kbd="R"
             />
             {!!view.ext?.tidelands && (
               <BuildSlot
@@ -259,6 +274,7 @@ export function ActionBar({
                 pressed={pending === 'tl:buildShip'}
                 onClick={() => toggle('tl:buildShip')}
                 data="ship"
+                kbd="B"
               />
             )}
             <BuildSlot
@@ -272,6 +288,7 @@ export function ActionBar({
               pressed={pending === 'placeSettlement'}
               onClick={() => toggle('placeSettlement')}
               data="settlement"
+              kbd="S"
             />
             <BuildSlot
               icon={<PieceIcon kind="city" color={color} size={30} />}
@@ -284,6 +301,7 @@ export function ActionBar({
               pressed={pending === 'buildCity'}
               onClick={() => toggle('buildCity')}
               data="city"
+              kbd="C"
             />
             {/* Strongholds has no base card deck (rules section 1): no "buy card" button there. */}
             {!view.ext?.strongholds && (
@@ -296,6 +314,7 @@ export function ActionBar({
                 reason={reason('buyCard')}
                 onClick={() => send({ t: 'buyCard', player: me })}
                 data="card"
+                kbd="D"
               />
             )}
             {extraBuild}

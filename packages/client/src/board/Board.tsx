@@ -1,7 +1,26 @@
 // The SVG game board: sea frame, terrain hexes with number tokens, harbors, pieces.
-// Zoom (wheel / buttons) and pan (drag). Highlights and click targets come in as props and
+// Zoom (wheel / buttons / pinch) and pan (drag). Highlights and click targets come in as props and
 // are derived by GameTable from getLegalActions — this file has no rules logic.
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+//
+// Direct play on the board (docs: PO 2026-11-29 board UX):
+// - a tap / click near a legal spot picks the NEAREST one (`snapIds` + `onSnap`), so thin edges and
+//   close corners stay easy to hit with a finger;
+// - a mouse hovering a legal spot shows the piece it would place (`ghost`);
+// - pieces can be dragged (`BoardCtx.startDrag`, also used by the build buttons through `apiRef`);
+// - hovering a number token (mouse), a long press (touch) or a right click on a hex inspects it
+//   (`renderInspect`), and every hex with the same number lights up;
+// - `focusOwner` fades everyone else's pieces; `autoFocus` zooms to clustered picks on touch screens.
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type MutableRefObject,
+  type ReactNode,
+} from 'react';
 import type {
   Board as EngineBoard,
   EdgeId,
@@ -10,14 +29,39 @@ import type {
   Pieces,
   VertexId,
 } from '@hexgame/engine';
-import { SIZE, getBoardGraph, boardExtent, edgeGeom, hexCenter, hexPoints, vertexPos } from './geom';
+import { SIZE, getBoardGraph, boardExtent, edgeGeom, harborTileCentre, hexCenter, hexPoints, vertexPos } from './geom';
 import { HexTile, SeaTile } from './HexTile';
 import { Harbor } from './Harbor';
 import { Blocker, PieceTintDefs, PiecesLayer } from './Piece';
 import { EMPTY_HIGHLIGHTS, HighlightsLayer, type Highlights } from './Highlights';
 import { art2dUrl, useAssets } from './assets';
+import { hexAt, isCoarsePointer, nearestSpot, snapRadiusPx, spotsBox, swallowNextClick } from './interact';
 import { useI18n } from '../i18n';
 import { GameIcon } from '../ui/GameIcon';
+import './interact.css';
+
+/** A piece being dragged to one of `targets` (board spot ids). */
+export interface DragOpts {
+  targets: readonly string[];
+  onDrop: (id: string) => void;
+  onCancel?: () => void;
+  /** Called once the press has really turned into a drag. */
+  onStart?: () => void;
+  /** Drawn under the pointer while dragging (board units, centred on 0,0). */
+  ghost?: ReactNode;
+}
+
+export interface BoardApi {
+  /** Call on pointerdown: it becomes a drag only once the pointer moves; a plain press stays a click. */
+  startDrag: (e: PointerEvent, opts: DragOpts) => void;
+}
+
+/** Window event fired when a press on a piece or a build button turns into a drag. */
+export const BOARD_DRAG_START = 'board-drag-start';
+
+/** For SVG drawn inside the board (overlay / overlayTop) that wants to drag pieces. */
+export const BoardCtx = createContext<BoardApi | null>(null);
+export const useBoardApi = () => useContext(BoardCtx);
 
 export interface BoardProps {
   layout: LayoutId;
@@ -33,8 +77,29 @@ export interface BoardProps {
   producing?: ReadonlySet<string>;
   /** Extra SVG drawn over the pieces in board coordinates (expansion pieces). 2D board only. */
   overlay?: ReactNode;
-  /** SVG drawn above the click targets (own controls on the board, e.g. a warden's action ring). */
+  /** SVG drawn above the click targets (own controls on the board, e.g. a piece's action ring). */
   overlayTop?: ReactNode;
+  /** Spots a tap near (not exactly on) the board picks: the nearest one within a finger's reach. */
+  snapIds?: readonly string[];
+  onSnap?: (id: string) => void;
+  /** Mouse hover preview of the highlighted spot under the pointer (the piece it would place). */
+  ghost?: (id: string) => ReactNode;
+  /** Short text inside highlighted corners (e.g. the pips of a settlement spot); `hot` = the best ones. */
+  spotLabels?: ReadonlyMap<string, string>;
+  hotSpots?: ReadonlySet<string>;
+  /** Fade every piece that does not belong to this player (hovering a seat). */
+  focusOwner?: string | null;
+  /** Content of the card shown when a hex is inspected. */
+  renderInspect?: (hex: string) => ReactNode;
+  /** Touch screens: zoom in on the highlighted spots when they sit close together. */
+  autoFocus?: boolean;
+  /** Harbors (index into board.harbors) the viewer can trade through right now. */
+  harborActive?: ReadonlySet<number>;
+  onHarbor?: (i: number) => void;
+  /** Extra buttons in the zoom group (e.g. the hints toggle). */
+  controls?: ReactNode;
+  /** Imperative access for controls outside the board (drag from a build button). */
+  apiRef?: MutableRefObject<BoardApi | null>;
 }
 
 interface Tf {
@@ -51,10 +116,58 @@ const MAX_SCALE = 3;
 
 /** A press must move this far (in client px) before it counts as a pan (BUG-QA-02). */
 const PAN_THRESHOLD = 5;
+/** A press that long without moving inspects the hex (touch). */
+const LONG_PRESS_MS = 450;
+/** Hovering a number token that long inspects the hex (mouse). */
+const HOVER_INSPECT_MS = 250;
+/** Auto-focus never zooms further than this. */
+const FOCUS_MAX_SCALE = 2.2;
 
-export function Board({ layout, board, pieces, highlights, onVertex, onEdge, onHex, onMiss, producing, overlay, overlayTop }: BoardProps) {
+interface Inspect {
+  hex: string;
+  /** Anchor in board-wrap pixels. */
+  x: number;
+  y: number;
+  via: 'hover' | 'press';
+}
+
+interface DragView {
+  x: number;
+  y: number;
+  over: string | null;
+  targets: readonly string[];
+  ghost?: ReactNode;
+}
+
+export function Board({
+  layout,
+  board,
+  pieces,
+  highlights,
+  onVertex,
+  onEdge,
+  onHex,
+  onMiss,
+  producing,
+  overlay,
+  overlayTop,
+  snapIds,
+  onSnap,
+  ghost,
+  spotLabels,
+  hotSpots,
+  focusOwner,
+  renderInspect,
+  autoFocus,
+  harborActive,
+  onHarbor,
+  controls,
+  apiRef,
+}: BoardProps) {
   const { t } = useI18n();
   const graph = useMemo(() => getBoardGraph(layout), [layout]);
+  const graphRef = useRef(graph);
+  graphRef.current = graph;
   const ext = useMemo(() => boardExtent(graph), [graph]);
   // Screen-reader / tooltip names for spots: the neighbouring tiles ("Rừng 8, Cánh đồng 3"),
   // never internal ids like "v:-1,2,N" (ids stay in data-id for tests and debugging).
@@ -78,10 +191,23 @@ export function Board({ layout, board, pieces, highlights, onVertex, onEdge, onH
       return x !== undefined && x !== 'sea' && x !== 'mist';
     };
   }, [board.hexes]);
+  const wrapRef = useRef<HTMLDivElement>(null);
   const svgRef = useRef<SVGSVGElement>(null);
+  const gRef = useRef<SVGGElement>(null);
   const [tf, setTf] = useState<Tf>({ s: 1, tx: 0, ty: 0 });
   const drag = useRef<{ x: number; y: number; tx: number; ty: number; active: boolean } | null>(null);
   const hl = highlights ?? EMPTY_HIGHLIGHTS;
+  const hlIds = useMemo(() => [...hl.vertices, ...hl.edges, ...hl.hexes], [hl]);
+  /** The kind of pointer of the latest press (taps get a wider snap radius than a mouse). */
+  const lastPointer = useRef('mouse');
+
+  /** Client px → board units, plus the current px per board unit. */
+  const toBoard = useCallback((cx: number, cy: number) => {
+    const m = gRef.current?.getScreenCTM();
+    if (!m) return null;
+    const p = new DOMPoint(cx, cy).matrixTransform(m.inverse());
+    return { x: p.x, y: p.y, ppu: m.a || 1 };
+  }, []);
 
   // Keep the board's centre inside the viewBox, so a fast drag / zoom can never push the
   // whole island off-screen and leave only the sea.
@@ -102,12 +228,34 @@ export function Board({ layout, board, pieces, highlights, onVertex, onEdge, onH
   const tfRef = useRef(tf);
   tfRef.current = tf;
 
+  // Smooth zoom for auto-focus (the user's own pan / pinch / wheel stay instant and stop it).
+  const anim = useRef<number | null>(null);
+  const stopAnim = () => {
+    if (anim.current !== null) cancelAnimationFrame(anim.current);
+    anim.current = null;
+  };
+  const animateTo = (to: Tf) => {
+    stopAnim();
+    const from = tfRef.current;
+    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return setTf(to);
+    const t0 = performance.now();
+    const step = (now: number) => {
+      const k = Math.min(1, (now - t0) / 260);
+      const e = 1 - (1 - k) ** 3;
+      setTf({ s: from.s + (to.s - from.s) * e, tx: from.tx + (to.tx - from.tx) * e, ty: from.ty + (to.ty - from.ty) * e });
+      anim.current = k < 1 ? requestAnimationFrame(step) : null;
+    };
+    anim.current = requestAnimationFrame(step);
+  };
+  useEffect(() => stopAnim, []);
+
   // Wheel zoom anchored at the cursor (native listener so preventDefault works).
   useEffect(() => {
     const el = svgRef.current;
     if (!el) return;
     const onWheel = (e: WheelEvent) => {
       e.preventDefault();
+      stopAnim();
       const ctm = el.getScreenCTM();
       if (!ctm) return;
       const pt = new DOMPoint(e.clientX, e.clientY).matrixTransform(ctm.inverse());
@@ -122,6 +270,48 @@ export function Board({ layout, board, pieces, highlights, onVertex, onEdge, onH
     return () => el.removeEventListener('wheel', onWheel);
   }, []);
 
+  // ---- Inspecting a hex: hover a number token (mouse), long press (touch) or right click ----------
+  const [inspect, setInspect] = useState<Inspect | null>(null);
+  const inspectRef = useRef(inspect);
+  inspectRef.current = inspect;
+  const hoverTimer = useRef<number | undefined>(undefined);
+  const pressTimer = useRef<number | undefined>(undefined);
+  const pressFired = useRef(false);
+  const inspectAt = (cx: number, cy: number, via: Inspect['via']): boolean => {
+    if (!renderInspect) return false;
+    const p = toBoard(cx, cy);
+    const wrap = wrapRef.current?.getBoundingClientRect();
+    if (!p || !wrap) return false;
+    const hex = hexAt(board, p.x, p.y);
+    const h = hex ? board.hexes.find((x) => x.id === hex) : undefined;
+    if (!h || h.terrain === 'sea' || h.terrain === 'mist') return false;
+    setInspect({ hex: h.id, x: cx - wrap.left, y: cy - wrap.top, via });
+    return true;
+  };
+  // A pressed (or right-clicked) card closes on the next press anywhere and on Esc.
+  useEffect(() => {
+    if (inspect?.via !== 'press') return;
+    const close = () => setInspect(null);
+    const esc = (e: KeyboardEvent) => e.key === 'Escape' && close();
+    const add = setTimeout(() => window.addEventListener('pointerdown', close), 0);
+    window.addEventListener('keydown', esc);
+    window.addEventListener('wheel', close, { passive: true });
+    return () => {
+      clearTimeout(add);
+      window.removeEventListener('pointerdown', close);
+      window.removeEventListener('keydown', esc);
+      window.removeEventListener('wheel', close);
+    };
+  }, [inspect]);
+  useEffect(
+    () => () => {
+      window.clearTimeout(hoverTimer.current);
+      window.clearTimeout(pressTimer.current);
+    },
+    [],
+  );
+  const cancelPress = () => window.clearTimeout(pressTimer.current);
+
   // Pan by dragging anywhere on the board — but only once the pointer has clearly moved.
   // A press-and-release without movement must NOT capture the pointer, so the browser
   // delivers a real `click` to the highlighted hit target underneath (BUG-QA-02).
@@ -129,6 +319,7 @@ export function Board({ layout, board, pieces, highlights, onVertex, onEdge, onH
   // runs the one-finger pan is dropped, and a lifted finger ends the pinch.
   const touches = useRef(new Map<number, { x: number; y: number }>());
   const pinch = useRef<{ d0: number; s0: number; tx0: number; ty0: number; bx: number; by: number; pxPerUnit: number; mx: number; my: number } | null>(null);
+  const pinched = useRef(false);
   useEffect(() => {
     const el = svgRef.current;
     if (!el) return;
@@ -142,6 +333,8 @@ export function Board({ layout, board, pieces, highlights, onVertex, onEdge, onH
       pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
       if (pts.size !== 2) return;
       drag.current = null; // a second finger turns the pan into a pinch
+      window.clearTimeout(pressTimer.current);
+      pinched.current = true;
       const ctm = el.getScreenCTM();
       const rect = el.getBoundingClientRect();
       if (!ctm) return;
@@ -175,6 +368,11 @@ export function Board({ layout, board, pieces, highlights, onVertex, onEdge, onH
     const up = (e: PointerEvent) => {
       if (!pts.delete(e.pointerId)) return;
       if (pts.size < 2) pinch.current = null;
+      // The fingers of a pinch must not also tap whatever they were lifted from.
+      if (pts.size === 0 && pinched.current) {
+        pinched.current = false;
+        swallowNextClick();
+      }
     };
     el.addEventListener('pointerdown', down);
     window.addEventListener('pointermove', move);
@@ -189,13 +387,29 @@ export function Board({ layout, board, pieces, highlights, onVertex, onEdge, onH
   }, [ext]);
 
   const onPointerDown = (e: React.PointerEvent<SVGSVGElement>) => {
+    lastPointer.current = e.pointerType;
     if (e.button !== 0) return;
     if (touches.current.size > 1) return; // second finger: the pinch handler owns it
+    stopAnim();
     // Clear a selection left from before (e.g. a double click) so the drag starts clean.
     window.getSelection()?.removeAllRanges();
     const rect = svgRef.current?.getBoundingClientRect();
     if (!rect) return;
     drag.current = { x: e.clientX, y: e.clientY, tx: tf.tx, ty: tf.ty, active: false };
+    // Touch: a long press without moving inspects the hex under the finger.
+    pressFired.current = false;
+    cancelPress();
+    if (e.pointerType === 'touch') {
+      const cx = e.clientX;
+      const cy = e.clientY;
+      pressTimer.current = window.setTimeout(() => {
+        if (drag.current?.active || touches.current.size > 1) return;
+        if (inspectAt(cx, cy, 'press')) {
+          pressFired.current = true;
+          navigator.vibrate?.(12);
+        }
+      }, LONG_PRESS_MS);
+    }
     // The viewBox is fitted with "meet": the smaller ratio is the real px per user unit.
     const pxPerUnit = Math.min(rect.width / ext.w, rect.height / ext.h);
     const pointerId = e.pointerId;
@@ -207,6 +421,7 @@ export function Board({ layout, board, pieces, highlights, onVertex, onEdge, onH
       if (!d.active) {
         if (Math.abs(dx) + Math.abs(dy) <= PAN_THRESHOLD) return; // still just a press
         d.active = true;
+        cancelPress();
         svgRef.current?.setPointerCapture(pointerId);
       }
       // Compute the target now: the updater runs later, when a fast release may already
@@ -216,6 +431,9 @@ export function Board({ layout, board, pieces, highlights, onVertex, onEdge, onH
       setTf((prev) => clampTf({ ...prev, tx, ty }));
     };
     const up = () => {
+      // After a pan or a long press the release is not a tap.
+      if (drag.current?.active || pressFired.current) swallowNextClick();
+      cancelPress();
       drag.current = null;
       window.removeEventListener('pointermove', move);
       window.removeEventListener('pointerup', up);
@@ -226,7 +444,148 @@ export function Board({ layout, board, pieces, highlights, onVertex, onEdge, onH
     window.addEventListener('pointercancel', up);
   };
 
+  // ---- Dragging pieces ------------------------------------------------------------------------
+  const [dragView, setDragView] = useState<DragView | null>(null);
+  /** True while a piece is being dragged: auto-focus must not move the board under the finger. */
+  const dragging = useRef(false);
+  const startDrag = useCallback(
+    (e: PointerEvent, opts: DragOpts) => {
+      if (e.button !== 0 || opts.targets.length === 0) return;
+      const id = e.pointerId;
+      const sx = e.clientX;
+      const sy = e.clientY;
+      const radius = e.pointerType === 'mouse' ? 28 : 40;
+      let active = false;
+      const overAt = (cx: number, cy: number) => {
+        const p = toBoard(cx, cy);
+        return { p, over: p ? nearestSpot(graphRef.current, opts.targets, p.x, p.y, radius / p.ppu) : null };
+      };
+      const cleanup = () => {
+        window.removeEventListener('pointermove', move);
+        window.removeEventListener('pointerup', up);
+        window.removeEventListener('pointercancel', up);
+        document.body.classList.remove('board-dragging');
+      };
+      const move = (ev: PointerEvent) => {
+        if (ev.pointerId !== id) return;
+        if (!active) {
+          if (Math.abs(ev.clientX - sx) + Math.abs(ev.clientY - sy) <= PAN_THRESHOLD * 2) return;
+          if (touches.current.size > 1) return cleanup(); // a pinch, not a drag
+          active = true;
+          dragging.current = true;
+          cancelPress();
+          window.clearTimeout(hoverTimer.current);
+          setInspect(null);
+          document.body.classList.add('board-dragging');
+          window.dispatchEvent(new Event(BOARD_DRAG_START)); // e.g. the folded build menu closes
+          opts.onStart?.();
+        }
+        const { p, over } = overAt(ev.clientX, ev.clientY);
+        if (p) setDragView({ x: p.x, y: p.y, over, targets: opts.targets, ghost: opts.ghost });
+      };
+      const up = (ev: PointerEvent) => {
+        if (ev.pointerId !== id) return;
+        cleanup();
+        if (!active) return;
+        dragging.current = false;
+        swallowNextClick();
+        const over = ev.type === 'pointerup' ? overAt(ev.clientX, ev.clientY).over : null;
+        setDragView(null);
+        if (over) opts.onDrop(over);
+        else opts.onCancel?.();
+      };
+      window.addEventListener('pointermove', move);
+      window.addEventListener('pointerup', up);
+      window.addEventListener('pointercancel', up);
+    },
+    [toBoard],
+  );
+  const api = useMemo<BoardApi>(() => ({ startDrag }), [startDrag]);
+  useEffect(() => {
+    if (!apiRef) return;
+    apiRef.current = api;
+    return () => {
+      apiRef.current = null;
+    };
+  }, [api, apiRef]);
+
+  // ---- Mouse hover: preview the piece, inspect a number token ----------------------------------
+  const [hoverSpot, setHoverSpot] = useState<string | null>(null);
+  useEffect(() => setHoverSpot(null), [hlIds]);
+  const onPointerMove = (e: React.PointerEvent<SVGSVGElement>) => {
+    if (e.pointerType !== 'mouse' || drag.current?.active || dragView) return;
+    const p = toBoard(e.clientX, e.clientY);
+    if (!p) return;
+    const spot = ghost && hlIds.length ? nearestSpot(graph, hlIds, p.x, p.y, snapRadiusPx('mouse') / p.ppu) : null;
+    if (spot !== hoverSpot) setHoverSpot(spot);
+    if (!renderInspect || inspectRef.current?.via === 'press') return;
+    const hex = hexAt(board, p.x, p.y);
+    const h = hex ? board.hexes.find((x) => x.id === hex) : undefined;
+    const c = h ? hexCenter(h.id) : null;
+    const onToken = !!h?.token && !!c && Math.hypot(p.x - c.x, p.y - c.y) < SIZE * 0.36;
+    if (onToken && inspectRef.current?.hex === h!.id) return;
+    window.clearTimeout(hoverTimer.current);
+    if (!onToken) {
+      if (inspectRef.current?.via === 'hover') setInspect(null);
+      return;
+    }
+    const cx = e.clientX;
+    const cy = e.clientY;
+    hoverTimer.current = window.setTimeout(() => inspectAt(cx, cy, 'hover'), HOVER_INSPECT_MS);
+  };
+  const onPointerLeave = () => {
+    setHoverSpot(null);
+    window.clearTimeout(hoverTimer.current);
+    if (inspectRef.current?.via === 'hover') setInspect(null);
+  };
+  const onContextMenu = (e: React.MouseEvent<SVGSVGElement>) => {
+    e.preventDefault(); // no browser menu on the board (also after a long press on touch)
+    if (lastPointer.current === 'mouse') inspectAt(e.clientX, e.clientY, 'press');
+  };
+
+  // ---- A tap near (not on) a legal spot picks the nearest one ---------------------------------
+  const onSvgClick = (e: React.MouseEvent<SVGSVGElement>) => {
+    const target = e.target as Element;
+    if (target.closest?.('.hit, .ba-hit, .harbor-hit, .ba-steal')) return; // they handle their own clicks
+    const p = toBoard(e.clientX, e.clientY);
+    if (p && onSnap && snapIds?.length) {
+      const id = nearestSpot(graph, snapIds, p.x, p.y, snapRadiusPx(lastPointer.current) / p.ppu);
+      if (id) {
+        onSnap(id);
+        return;
+      }
+    }
+    if (target.classList?.contains('board-sea')) onMiss?.();
+  };
+
+  // ---- Touch screens: zoom in on picks that sit close together, back out afterwards -------------
+  const savedTf = useRef<Tf | null>(null);
+  const hlKey = hlIds.join('|');
+  useEffect(() => {
+    if (!autoFocus || dragging.current || !isCoarsePointer()) return;
+    if (hlIds.length === 0) {
+      if (savedTf.current) animateTo(savedTf.current);
+      savedTf.current = null;
+      return;
+    }
+    const box = spotsBox(graph, hlIds);
+    if (!box) return;
+    const pad = SIZE * 1.6;
+    const w = box.w + 2 * pad;
+    const h = box.h + 2 * pad;
+    if (w > ext.w * 0.6 || h > ext.h * 0.6) return; // spread out: the whole board is the best view
+    const s = Math.min(FOCUS_MAX_SCALE, ext.w / w, ext.h / h);
+    const cur = tfRef.current;
+    if (s < cur.s * 1.15) return; // already close enough
+    if (!savedTf.current) savedTf.current = cur;
+    const cx = box.x + box.w / 2;
+    const cy = box.y + box.h / 2;
+    animateTo(clampRef.current({ s, tx: ext.x + ext.w / 2 - cx * s, ty: ext.y + ext.h / 2 - cy * s }));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [hlKey, autoFocus]);
+
   const zoomBy = (f: number) => {
+    stopAnim();
     setTf((prev) => clampTf({ ...prev, s: Math.min(MAX_SCALE, Math.max(MIN_SCALE, prev.s * f)) }));
   };
 
@@ -254,119 +613,244 @@ export function Board({ layout, board, pieces, highlights, onVertex, onEdge, onH
     return [...ring.values()];
   }, [board]);
 
-  return (
-    <div className="board-wrap">
-      <svg
-        ref={svgRef}
-        className="board-svg"
-        viewBox={`${ext.x} ${ext.y} ${ext.w} ${ext.h}`}
-        role="application"
-        aria-label={t('appTitle')}
-        onPointerDown={onPointerDown}
-      >
-        <defs>
-          <pattern id="seaPat" width={seaTile} height={seaTile} patternUnits="userSpaceOnUse">
-            <image href={seaPath} width={seaTile} height={seaTile} preserveAspectRatio="none" />
-          </pattern>
-          <PieceTintDefs />
-        </defs>
-        <g transform={`translate(${tf.tx} ${tf.ty}) scale(${tf.s})`}>
-          {/* The sea reaches far beyond the viewBox: the letterboxed area around the fitted
-              board (and any pan / zoom-out) shows the same wave pattern, never a flat seam. */}
-          <rect
-            x={ext.x - SEA_PAD}
-            y={ext.y - SEA_PAD}
-            width={ext.w + 2 * SEA_PAD}
-            height={ext.h + 2 * SEA_PAD}
-            fill={seaOk ? 'url(#seaPat)' : 'var(--sea)'}
-            onClick={() => onMiss?.()}
-          />
-          {/* Sand bed under every tile (island + sea ring): tiles are drawn a little smaller
-              than their cell (HexTile TILE_GAP), so this shows as a seam between neighbours. */}
-          <g className="board-bed" style={{ filter: 'drop-shadow(0 3px 4px rgba(27, 21, 18, 0.45))' }}>
-            {[...board.hexes, ...seaRing].map((h) => (
-              <polygon key={`bed-${h.q},${h.r}`} points={hexPoints(h.q, h.r)} fill="#CDB27C" stroke="#CDB27C" strokeWidth={1.5} pointerEvents="none" />
-            ))}
-          </g>
-          {seaRing.map((h) => (
-            <SeaTile key={`sea-${h.q},${h.r}`} q={h.q} r={h.r} />
-          ))}
-          {board.hexes.map((h) => (
-            <HexTile key={h.id} hex={h} producing={producing?.has(h.id)} />
-          ))}
-          {board.harbors.map((hb, i) => (
-            <Harbor key={i} harbor={hb} graph={graph} isLand={isLand} />
-          ))}
-          <PiecesLayer pieces={pieces} graph={graph} />
-          {board.blocker && <Blocker hexId={board.blocker} />}
-          {overlay}
-          <HighlightsLayer hl={hl} graph={graph} />
+  // Every hex carrying the inspected hex's number lights up (display only).
+  const sameNumber = useMemo(() => {
+    if (!inspect) return [];
+    const token = board.hexes.find((h) => h.id === inspect.hex)?.token;
+    return token ? board.hexes.filter((h) => h.token === token).map((h) => h.id) : [inspect.hex];
+  }, [inspect, board.hexes]);
 
-          {/* Click targets: only highlighted spots are interactive (pointer-events in CSS). */}
-          {[...hl.vertices].map((v) => (
-            <circle
-              key={`hitv${v}`}
-              cx={vertexPos(v as VertexId).x}
-              cy={vertexPos(v as VertexId).y}
-              r={SIZE * 0.3}
-              className="hit hit-vertex"
-              role="button"
-              aria-label={spotLabel(graph.vertexHexes[v as VertexId], 'board_vertex')}
-              data-id={v}
-              onClick={(e) => {
-                e.stopPropagation();
-                onVertex?.(v as VertexId);
-              }}
-            >
-              <title>{spotLabel(graph.vertexHexes[v as VertexId], 'board_vertex')}</title>
-            </circle>
-          ))}
-          {[...hl.edges].map((e) => (
-            <EdgeHit
-              key={`hite${e}`}
-              edge={e as EdgeId}
-              layout={layout}
-              onEdge={onEdge}
-              label={spotLabel(graph.edgeHexes[e as EdgeId], 'board_edge')}
-            />
-          ))}
-          {[...hl.hexes].map((h) => (
-            <polygon
-              key={`hith${h}`}
-              points={hexPointsOf(h)}
-              className="hit hit-hex"
-              role="button"
-              aria-label={`${t('board_hex')} ${hexName(h)}`}
-              data-id={h}
-              onClick={(e) => {
-                e.stopPropagation();
-                onHex?.(h as HexId);
-              }}
-            >
-              <title>{`${t('board_hex')} ${hexName(h)}`}</title>
-            </polygon>
-          ))}
-          {overlayTop}
-        </g>
-      </svg>
-      <div className="board-zoom">
-        <button type="button" className="btn btn-icon" onClick={() => zoomBy(1.25)} aria-label={t('board_zoomIn')}>
-          <GameIcon name="plus" size={18} />
-        </button>
-        <button type="button" className="btn btn-icon" onClick={() => zoomBy(0.8)} aria-label={t('board_zoomOut')}>
-          <GameIcon name="minus" size={18} />
-        </button>
-        <button
-          type="button"
-          className="btn btn-icon"
-          onClick={() => setTf({ s: 1, tx: 0, ty: 0 })}
-          aria-label={t('board_reset')}
+  // While a piece is dragged its targets light up (whatever the pending pick is).
+  const shownHl = useMemo<Highlights>(() => {
+    if (!dragView) return hl;
+    const out: Highlights = { vertices: new Set(), edges: new Set(), hexes: new Set() };
+    for (const id of dragView.targets) {
+      if (id.startsWith('v:')) out.vertices.add(id);
+      else if (id.startsWith('e:')) out.edges.add(id);
+      else out.hexes.add(id);
+    }
+    return out;
+  }, [dragView, hl]);
+
+  const keyAct = (fn: () => void) => (e: React.KeyboardEvent) => {
+    if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault();
+      fn();
+    }
+  };
+
+  const wrapW = wrapRef.current?.clientWidth ?? 0;
+  const wrapH = wrapRef.current?.clientHeight ?? 0;
+
+  return (
+    <BoardCtx.Provider value={api}>
+      <div className="board-wrap" ref={wrapRef}>
+        {focusOwner && <style>{focusCss(focusOwner)}</style>}
+        <svg
+          ref={svgRef}
+          className={`board-svg${focusOwner ? ' focusing' : ''}`}
+          viewBox={`${ext.x} ${ext.y} ${ext.w} ${ext.h}`}
+          role="application"
+          aria-label={t('appTitle')}
+          onPointerDown={onPointerDown}
+          onPointerMove={onPointerMove}
+          onPointerLeave={onPointerLeave}
+          onContextMenu={onContextMenu}
+          onClick={onSvgClick}
         >
-          <GameIcon name="fit" size={18} />
-        </button>
+          <defs>
+            <pattern id="seaPat" width={seaTile} height={seaTile} patternUnits="userSpaceOnUse">
+              <image href={seaPath} width={seaTile} height={seaTile} preserveAspectRatio="none" />
+            </pattern>
+            <PieceTintDefs />
+          </defs>
+          <g ref={gRef} transform={`translate(${tf.tx} ${tf.ty}) scale(${tf.s})`}>
+            {/* The sea reaches far beyond the viewBox: the letterboxed area around the fitted
+                board (and any pan / zoom-out) shows the same wave pattern, never a flat seam. */}
+            <rect
+              className="board-sea"
+              x={ext.x - SEA_PAD}
+              y={ext.y - SEA_PAD}
+              width={ext.w + 2 * SEA_PAD}
+              height={ext.h + 2 * SEA_PAD}
+              fill={seaOk ? 'url(#seaPat)' : 'var(--sea)'}
+            />
+            {/* Sand bed under every tile (island + sea ring): tiles are drawn a little smaller
+                than their cell (HexTile TILE_GAP), so this shows as a seam between neighbours. */}
+            <g className="board-bed" style={{ filter: 'drop-shadow(0 3px 4px rgba(27, 21, 18, 0.45))' }}>
+              {[...board.hexes, ...seaRing].map((h) => (
+                <polygon key={`bed-${h.q},${h.r}`} points={hexPoints(h.q, h.r)} fill="#CDB27C" stroke="#CDB27C" strokeWidth={1.5} pointerEvents="none" />
+              ))}
+            </g>
+            {seaRing.map((h) => (
+              <SeaTile key={`sea-${h.q},${h.r}`} q={h.q} r={h.r} />
+            ))}
+            {board.hexes.map((h) => (
+              <HexTile key={h.id} hex={h} producing={producing?.has(h.id)} />
+            ))}
+            {sameNumber.map((id) => (
+              <polygon key={`same${id}`} points={hexPointsOf(id)} className={id === inspect?.hex ? 'hex-same main' : 'hex-same'} />
+            ))}
+            {board.harbors.map((hb, i) => (
+              <Harbor key={i} harbor={hb} graph={graph} isLand={isLand} />
+            ))}
+            <PiecesLayer pieces={pieces} graph={graph} />
+            {board.blocker && <Blocker hexId={board.blocker} />}
+            {overlay}
+            <HighlightsLayer hl={shownHl} graph={graph} labels={dragView ? undefined : spotLabels} hot={dragView ? undefined : hotSpots} />
+            {hoverSpot && ghost && !dragView && (
+              <g className="board-ghost" aria-hidden="true">
+                {ghost(hoverSpot)}
+              </g>
+            )}
+
+            {/* Click targets: only highlighted spots are interactive (pointer-events in CSS). */}
+            {[...hl.vertices].map((v) => (
+              <circle
+                key={`hitv${v}`}
+                cx={vertexPos(v as VertexId).x}
+                cy={vertexPos(v as VertexId).y}
+                r={SIZE * 0.3}
+                className="hit hit-vertex"
+                role="button"
+                tabIndex={0}
+                aria-label={spotLabel(graph.vertexHexes[v as VertexId], 'board_vertex')}
+                data-id={v}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onVertex?.(v as VertexId);
+                }}
+                onKeyDown={keyAct(() => onVertex?.(v as VertexId))}
+              >
+                <title>{spotLabel(graph.vertexHexes[v as VertexId], 'board_vertex')}</title>
+              </circle>
+            ))}
+            {[...hl.edges].map((e) => (
+              <EdgeHit
+                key={`hite${e}`}
+                edge={e as EdgeId}
+                layout={layout}
+                onEdge={onEdge}
+                label={spotLabel(graph.edgeHexes[e as EdgeId], 'board_edge')}
+              />
+            ))}
+            {[...hl.hexes].map((h) => (
+              <polygon
+                key={`hith${h}`}
+                points={hexPointsOf(h)}
+                className="hit hit-hex"
+                role="button"
+                tabIndex={0}
+                aria-label={`${t('board_hex')} ${hexName(h)}`}
+                data-id={h}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onHex?.(h as HexId);
+                }}
+                onKeyDown={keyAct(() => onHex?.(h as HexId))}
+              >
+                <title>{`${t('board_hex')} ${hexName(h)}`}</title>
+              </polygon>
+            ))}
+            {/* Harbors the viewer trades through: a tap opens the bank trade at that rate. */}
+            {[...(harborActive ?? [])].map((i) => {
+              const hb = board.harbors[i];
+              if (!hb) return null;
+              const c = harborTileCentre(graph, hb.edge, isLand);
+              const label = t('board_harborTrade', { r: hb.ratio });
+              return (
+                <circle
+                  key={`harbor${i}`}
+                  cx={c.x}
+                  cy={c.y}
+                  r={SIZE * 0.46}
+                  className="harbor-hit"
+                  role="button"
+                  tabIndex={0}
+                  aria-label={label}
+                  data-kind={hb.kind}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onHarbor?.(i);
+                  }}
+                  onKeyDown={keyAct(() => onHarbor?.(i))}
+                >
+                  <title>{label}</title>
+                </circle>
+              );
+            })}
+            {overlayTop}
+            {dragView && (
+              <g className="board-drag" aria-hidden="true">
+                {dragView.over && <DropRing graph={graph} id={dragView.over} />}
+                <g transform={`translate(${dragView.x} ${dragView.y})`} className="board-drag-ghost">
+                  {dragView.ghost ?? <circle r={SIZE * 0.24} className="board-drag-dot" />}
+                </g>
+              </g>
+            )}
+          </g>
+        </svg>
+        {inspect && renderInspect && (
+          <div
+            className="board-inspect"
+            role="tooltip"
+            style={{
+              left: inspect.x,
+              top: inspect.y,
+              // Open towards the roomier side so the card never leaves the board.
+              transform: `translate(${inspect.x > wrapW / 2 ? 'calc(-100% - 14px)' : '14px'}, ${inspect.y > wrapH / 2 ? 'calc(-100% - 10px)' : '10px'})`,
+            }}
+          >
+            {renderInspect(inspect.hex)}
+          </div>
+        )}
+        <div className="board-zoom">
+          {controls}
+          <button type="button" className="btn btn-icon" onClick={() => zoomBy(1.25)} aria-label={t('board_zoomIn')}>
+            <GameIcon name="plus" size={18} />
+          </button>
+          <button type="button" className="btn btn-icon" onClick={() => zoomBy(0.8)} aria-label={t('board_zoomOut')}>
+            <GameIcon name="minus" size={18} />
+          </button>
+          <button
+            type="button"
+            className="btn btn-icon"
+            onClick={() => {
+              stopAnim();
+              savedTf.current = null;
+              setTf({ s: 1, tx: 0, ty: 0 });
+            }}
+            aria-label={t('board_reset')}
+          >
+            <GameIcon name="fit" size={18} />
+          </button>
+        </div>
       </div>
-    </div>
+    </BoardCtx.Provider>
   );
+}
+
+/** Fade the pieces of everyone but `owner` (player ids are plain "p1"… but quote them safely). */
+function focusCss(owner: string): string {
+  const id = JSON.stringify(owner);
+  return [
+    `.board-svg.focusing [data-piece-owner]:not([data-piece-owner=${id}])`,
+    `.board-svg.focusing .tl-cog:not([data-owner=${id}])`,
+    `.board-svg.focusing .sh-warden:not([data-owner=${id}])`,
+    `.board-svg.focusing .sh-caravan:not([data-owner=${id}])`,
+  ].join(',\n') + ' { opacity: 0.18; }';
+}
+
+/** Ring around the spot a dragged piece would land on. */
+function DropRing({ graph, id }: { graph: ReturnType<typeof getBoardGraph>; id: string }) {
+  if (id.startsWith('h:')) return <polygon points={hexPointsOf(id)} className="board-drop board-drop-hex" />;
+  const p = id.startsWith('v:')
+    ? vertexPos(id as VertexId)
+    : (() => {
+        const g = edgeGeom(graph, id as EdgeId);
+        return { x: (g.a.x + g.b.x) / 2, y: (g.a.y + g.b.y) / 2 };
+      })();
+  return <circle cx={p.x} cy={p.y} r={SIZE * 0.34} className="board-drop" />;
 }
 
 function hexPointsOf(id: string): string {
@@ -408,11 +892,18 @@ function EdgeHit({
       points={pts}
       className="hit hit-edge"
       role="button"
+      tabIndex={0}
       aria-label={label}
       data-id={edge}
       onClick={(e) => {
         e.stopPropagation();
         onEdge?.(edge);
+      }}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          onEdge?.(edge);
+        }
       }}
     >
       <title>{label}</title>

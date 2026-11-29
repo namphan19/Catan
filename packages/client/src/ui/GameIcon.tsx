@@ -7,7 +7,8 @@ import type { ReactNode } from 'react';
 export type GameIconName =
   | 'anchor' | 'swords' | 'flag' | 'tower' | 'promote' | 'bolt' | 'move' | 'push' | 'target'
   | 'ship' | 'shield' | 'skull' | 'bot' | 'chat' | 'globe' | 'check' | 'cross' | 'plus' | 'minus'
-  | 'fit' | 'undo' | 'caretDown' | 'caretRight' | 'arrowLeft' | 'swap' | 'plusCircle';
+  | 'fit' | 'undo' | 'caretDown' | 'caretRight' | 'arrowLeft' | 'swap' | 'plusCircle' | 'bulb'
+  | 'pin' | 'pinned';
 
 const S = { fill: 'none', stroke: 'currentColor', strokeWidth: 2, strokeLinecap: 'round', strokeLinejoin: 'round' } as const;
 const SOFT = { fill: 'currentColor', fillOpacity: 0.22 } as const;
@@ -117,6 +118,12 @@ const PATHS: Record<GameIconName, ReactNode> = {
   cross: <path d="M6 6l12 12M18 6L6 18" {...S} strokeWidth={2.8} />,
   plus: <path d="M12 5v14M5 12h14" {...S} strokeWidth={2.8} />,
   minus: <path d="M5 12h14" {...S} strokeWidth={2.8} />,
+  bulb: (
+    <g {...S}>
+      <path d="M9 17.5h6M10 20.5h4" />
+      <path d="M12 3.5a5.5 5.5 0 0 0-3.2 10c.7.5 1.2 1.3 1.2 2.1v.4h4v-.4c0-.8.5-1.6 1.2-2.1A5.5 5.5 0 0 0 12 3.5z" {...SOFT} />
+    </g>
+  ),
   plusCircle: (
     <g {...S}>
       <circle cx="12" cy="12" r="8.5" {...SOFT} />
@@ -137,6 +144,19 @@ const PATHS: Record<GameIconName, ReactNode> = {
     <g {...S}>
       <path d="M4 8.5h15M15.5 5l3.5 3.5-3.5 3.5" />
       <path d="M20 15.5H5M8.5 12L5 15.5 8.5 19" />
+    </g>
+  ),
+  // Push pin: outline = "pin it", filled = "pinned" (the expansion panel beside the board).
+  pin: (
+    <g {...S}>
+      <path d="M8.5 3.5h7M10 3.5l-.5 6-3 3.3v1.7h11v-1.7l-3-3.3-.5-6" {...SOFT} />
+      <path d="M12 14.5v6.5" />
+    </g>
+  ),
+  pinned: (
+    <g {...S}>
+      <path d="M8.5 3.5h7M10 3.5l-.5 6-3 3.3v1.7h11v-1.7l-3-3.3-.5-6" fill="currentColor" />
+      <path d="M12 14.5v6.5" />
     </g>
   ),
 };

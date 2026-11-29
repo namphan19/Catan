@@ -394,64 +394,7 @@
 .sh-seat-level { display: inline-flex; align-items: center; gap: 2px; }
 .sh-seat-level.capital { color: #f2d27a; font-weight: 800; }
 
-/* Warden actions on the board. */
-.sh-warden-hit {
-  fill: transparent;
-  stroke: transparent;
-  stroke-width: 3;
-  cursor: pointer;
-  pointer-events: all;
-}
-.sh-warden-hit:hover,
-.sh-warden-hit:focus-visible { stroke: rgba(232, 196, 103, 0.8); outline: none; }
-.sh-warden-hit.open {
-  stroke: #e8c467;
-  stroke-width: 4;
-  filter: drop-shadow(0 0 6px rgba(232, 196, 103, 0.9));
-}
-/* The selected warden's actions (WardenMenu), centred on the warden. */
-.sh-wmenu {
-  position: absolute;
-  z-index: 25;
-  width: 0;
-  height: 0;
-}
-.sh-wmenu-btn {
-  position: absolute;
-  left: -23px;
-  top: -23px;
-  width: 46px;
-  height: 46px;
-  padding: 0;
-  border: 0;
-  border-radius: 50%;
-  background: #f3e9d2;
-  color: var(--ink);
-  box-shadow: 0 0 0 3px #e8c467, 0 6px 14px rgba(0, 0, 0, 0.5);
-  font: inherit;
-  cursor: pointer;
-  animation: sh-wmenu-in 160ms ease-out;
-}
-.sh-wmenu-btn:hover,
-.sh-wmenu-btn:focus-visible { background: #fffaf0; outline: none; box-shadow: 0 0 0 4px #e8c467, 0 0 16px rgba(232, 196, 103, 0.8); }
-.sh-wmenu-glyph { font-size: 1.3rem; font-weight: 700; line-height: 46px; }
-.sh-wmenu-glyph img { display: block; margin: auto; filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.35)); }
-.sh-wmenu-glyph:has(img) { display: grid; place-items: center; height: 100%; line-height: 1; }
-.sh-wmenu-label {
-  position: absolute;
-  top: 50%;
-  left: calc(100% + 8px);
-  transform: translateY(-50%);
-  color: #fff6e0;
-  font-size: 1rem;
-  font-style: italic;
-  font-weight: 600;
-  white-space: nowrap;
-  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.95), 0 0 10px rgba(0, 0, 0, 0.7);
-  pointer-events: none;
-}
-.sh-wmenu-btn.left .sh-wmenu-label { left: auto; right: calc(100% + 8px); }
-@keyframes sh-wmenu-in { from { opacity: 0; scale: 0.6; } }
+/* (Warden actions on the board: board/interact.css, .ba-*.) */
 
 @media (max-width: 1180px) {
   .table.hud.has-sh { --inset-right: 236px; }

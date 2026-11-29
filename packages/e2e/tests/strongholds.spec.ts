@@ -135,9 +135,9 @@ test('your warden on the board: a click opens its actions around it', async ({ p
   const hit = page.locator('.sh-warden-hit').first();
   await expect(hit).toHaveCount(1);
   await hit.click({ force: true });
-  const acts = page.locator('.sh-wmenu-btn');
+  const acts = page.locator('.ba-menu-btn');
   expect(await acts.count()).toBeGreaterThanOrEqual(2);
-  await expect(page.locator('.sh-wmenu-btn[data-sh-warden="activate"]')).toBeVisible();
+  await expect(page.locator('.ba-menu-btn[data-sh-warden="activate"]')).toBeVisible();
   // finger-sized whatever the board zoom (after the 160 ms pop-in)
   await page.waitForTimeout(250);
   const box = (await acts.first().boundingBox())!;
@@ -149,7 +149,7 @@ test('your warden on the board: a click opens its actions around it', async ({ p
   await expect(acts).toHaveCount(0);
   await hit.click({ force: true });
   const active = await page.locator('.sh-warden.active').count();
-  await page.locator('.sh-wmenu-btn[data-sh-warden="activate"]').click();
+  await page.locator('.ba-menu-btn[data-sh-warden="activate"]').click();
   await expect.poll(() => page.locator('.sh-warden.active').count()).toBe(active + 1);
   expect(errors()).toEqual([]);
 });

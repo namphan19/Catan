@@ -54,6 +54,42 @@
   color: var(--xp-text);
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.4);
 }
+.table.hud.has-drawer .sheet-actions {
+  display: flex;
+  gap: 8px;
+  margin-left: auto;
+}
+.table.hud.has-drawer .sheet-actions .sheet-close {
+  margin: 14px 0 0;
+}
+/* Pin: same round button as the close; gold while pinned. */
+.table.hud.has-drawer .sheet-pin {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  margin-top: 14px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: rgba(10, 19, 22, 0.65);
+  color: var(--xp-text);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.4);
+  cursor: pointer;
+}
+.table.hud.has-drawer .sheet-pin:hover {
+  background: rgba(10, 19, 22, 0.9);
+  color: var(--xp-gold);
+}
+.table.hud.has-drawer .sheet-pin[aria-pressed='true'] {
+  background: var(--xp-gold);
+  color: #3b2f2f;
+}
+.table.hud.has-drawer .sheet-pin:focus-visible,
+.table.hud.has-drawer .sheet-close:focus-visible {
+  outline: 2px solid var(--xp-gold);
+  outline-offset: 2px;
+}
 .table.hud.has-drawer .sheet-close:hover {
   background: rgba(10, 19, 22, 0.9);
   color: var(--xp-gold);
@@ -1008,6 +1044,17 @@
 }
 .bag-chip {
   gap: 5px;
+}
+.bag-chip-text {
+  display: inline-flex;
+  flex-direction: column;
+  line-height: 1.1;
+}
+.bag-chip-name {
+  font-size: 0.86rem;
+  font-weight: 600;
+  color: var(--paper-ink);
+  white-space: nowrap;
 }
 .bag-card {
   display: block;

@@ -9,6 +9,8 @@ export const en: Record<string, string> = {
   cost_ready: 'You can pay this',
   sheet_open: 'Expansion panel',
   sheet_close: 'Close',
+  sheet_pin: 'Pin the panel beside the board',
+  sheet_unpin: 'Unpin the panel',
   langToggle: 'Tiếng Việt',
 
   home_loadLog: 'Load a saved log',
@@ -178,6 +180,19 @@ export const en: Record<string, string> = {
   board_edge: 'Edge',
   board_hex: 'Hex',
   board_here: 'at {id}',
+  board_hints: 'Board hints (H)',
+  board_spotMenu: 'Actions here',
+  board_harborTrade: 'Trade with the bank at this {r}:1 harbor',
+  board_inspectRoll: 'On a roll of {n} (about {p}% of rolls):',
+  board_inspectPips: '{n} of the 36 dice outcomes give this number',
+  board_inspectNone: 'nobody yet',
+  board_inspectNoToken: 'No number on this tile: it produces nothing.',
+  board_blocked: 'blocked by the robber',
+  help_keysTitle: 'Playing on the board',
+  help_keys:
+    'Tap one of your pieces (settlement, city, cog, warden) or a hint mark to see what you can do there. Tapping near a lit spot is enough, no need to hit it exactly. Drag a build button, a cog or a warden to where it goes (computer, tablet). Hover a number, long press or right click a tile to see the tiles with the same number and who collects. Hover a player to light up their pieces. Tap one of your harbors to trade with the bank.',
+  help_shortcutsTitle: 'Keyboard shortcuts',
+  help_shortcuts: 'R road · S settlement · C city · B cog · D buy a card · T trade · H board hints · Space roll / end turn · Esc cancel',
 
   hand_title: 'Your hand',
   hand_empty: 'No resources yet',

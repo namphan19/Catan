@@ -337,18 +337,12 @@
   font-size: 1.05rem;
 }
 
-/* Emblem badge: the seat is never told apart by colour alone. */
-.seat-emblem {
+/* Colour badge (PO 2026-11-29: the seat colour replaces the per-seat emblem). */
+.seat-badge {
   position: absolute;
-  left: -5px;
-  bottom: -4px;
-  display: grid;
-  place-items: center;
-  width: 20px;
-  height: 20px;
-  border-radius: 50%;
-  background: #f3e9d2;
-  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.5);
+  left: -4px;
+  bottom: -3px;
+  box-shadow: 0 0 0 1.5px rgba(243, 233, 210, 0.85), 0 1px 4px rgba(0, 0, 0, 0.6);
 }
 
 .seat-awards {
@@ -1273,6 +1267,78 @@
   z-index: 65;
   border: 0;
   background: rgba(10, 16, 18, 0.35);
+}
+
+/* Pinned panel (PO 2026-11-29): a column beside the board instead of a drawer over it. The board
+   area shrinks, so the board refits and the right-hand HUD (dice, raid lane, menu) moves left with it;
+   nothing is covered. The Strongholds improvement rail is hidden: the pinned panel shows the same
+   tracks. Dialogs (z-index 60) still open above it. Where it is offered: ui/useMatchMedia.ts. */
+.table.hud {
+  --pin-w: 400px;
+}
+.table.hud.has-drawer[data-sheet='pinned'] .sidecol {
+  position: relative;
+  top: auto;
+  right: auto;
+  bottom: auto;
+  left: auto;
+  z-index: 1;
+  flex: 0 0 var(--pin-w);
+  width: var(--pin-w);
+  max-height: none;
+  border-radius: 0;
+  box-shadow: none;
+  transform: none;
+  visibility: visible;
+  transition: none;
+}
+.table.hud.has-sh[data-sheet='pinned'] {
+  --inset-right: 40px;
+}
+.table.hud[data-sheet='pinned'] .sh-rail {
+  display: none;
+}
+/* An answer to someone's trade offer docks left of the pinned panel, not under it. */
+.table.hud[data-sheet='pinned'] .dialog-overlay.docked {
+  padding-right: calc(var(--pin-w) + 16px);
+}
+/* The narrower board area cannot hold build buttons, hand and the primary button in one row: the
+   foot wraps like on narrow tablets (hand above; build and primary below) and the board refits above. */
+.table.hud[data-sheet='pinned'] {
+  --inset-bottom: 220px;
+}
+.table.hud[data-sheet='pinned'] .table-bottom {
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  row-gap: 10px;
+}
+.table.hud[data-sheet='pinned'] .hand {
+  grid-column: 1 / 3;
+  grid-row: 1;
+  justify-self: center;
+  margin-bottom: 0;
+}
+.table.hud[data-sheet='pinned'] .act-strip {
+  grid-row: 2;
+}
+.table.hud[data-sheet='pinned'] .act-primary {
+  grid-column: 2 / 4;
+  grid-row: 2;
+}
+.table.hud[data-sheet='pinned'] .toast-stack {
+  bottom: 236px;
+}
+/* zoom buttons at the board's new bottom-right corner, above the wrapped hand */
+.table.hud[data-sheet='pinned'] .board-zoom {
+  bottom: 214px;
+}
+@media (max-width: 1180px) {
+  .table.hud {
+    --pin-w: 340px;
+  }
+  /* the narrower top bar wraps to a third line: the dice step down to clear it */
+  .table.hud[data-sheet='pinned'] .hud-tr {
+    top: 92px;
+  }
 }
 .table.hud.has-dock {
   --inset-right: 40px;

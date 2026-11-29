@@ -35,9 +35,11 @@ interface TradeDialogProps {
   docked?: boolean;
   /** When a bot's open offer expires (epoch ms); shown as a countdown to the responder. */
   offerDeadline?: number | null;
+  /** Bank tab: the goods to give, already picked (opened from a harbor on the board). */
+  presetGive?: string | null;
 }
 
-export function TradeDialog({ view, legal, validate, onAction, tab, setTab, onClose, offerDeadline, docked }: TradeDialogProps) {
+export function TradeDialog({ view, legal, validate, onAction, tab, setTab, onClose, offerDeadline, docked, presetGive }: TradeDialogProps) {
   const { t } = useI18n();
   return (
     <Dialog title={t('dlg_tradeTitle')} onClose={onClose} docked={docked}>
@@ -59,6 +61,7 @@ export function TradeDialog({ view, legal, validate, onAction, tab, setTab, onCl
         <BankTab
           view={view}
           legal={legal}
+          presetGive={presetGive}
           onAction={(a) => {
             onAction(a);
             onClose(); // one bank trade per visit: the dialog never lingers half-empty
@@ -73,11 +76,24 @@ export function TradeDialog({ view, legal, validate, onAction, tab, setTab, onCl
 
 /* ---------- Bank / harbor ---------- */
 
-function BankTab({ view, legal, onAction }: { view: PlayerView; legal: Action[]; onAction: (a: Action) => void }) {
+function BankTab({
+  view,
+  legal,
+  onAction,
+  presetGive,
+}: {
+  view: PlayerView;
+  legal: Action[];
+  onAction: (a: Action) => void;
+  presetGive?: string | null;
+}) {
   const { t } = useI18n();
   const me = view.viewer ?? 'p1';
   const hand = view.players.find((p) => p.id === me)?.hand ?? {};
-  const [selGive, setSelGive] = useState<string | null>(null);
+  // A harbor tapped on the board picks its goods, when the bank takes them right now.
+  const [selGive, setSelGive] = useState<string | null>(() =>
+    presetGive && legal.some((a) => a.t === 'bankTrade' && Object.keys((a as { give: Bag }).give)[0] === presetGive) ? presetGive : null,
+  );
   const [selGet, setSelGet] = useState<string | null>(null);
 
   // Rates and available get-resources come from the legal actions only.
@@ -540,12 +556,16 @@ function BagChips({ bag, t }: { bag: Bag | undefined; t: TFn }) {
   return (
     <span className="bag-chips">
       {parts.map(([r, n]) => (
+        // The resource name is printed next to the card (PO 2026-11-29 player feedback: an incoming
+        // offer must be readable without recognising the card art).
         <span key={r} className="bag-chip" title={t(resKey(r))}>
           <span className="bag-card">
             <ResourceArt res={r} />
           </span>
-          <b>×{n}</b>
-          <span className="xp-sr">{t(resKey(r))}</span>
+          <span className="bag-chip-text">
+            <b>×{n}</b>
+            <span className="bag-chip-name">{t(resKey(r))}</span>
+          </span>
         </span>
       ))}
     </span>

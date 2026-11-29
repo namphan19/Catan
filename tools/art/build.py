@@ -6,6 +6,7 @@ terrain  t-<id>.png  -> art2d/terrain/<id>.webp   pointy-top hex cut-out (alpha)
 sea      t-sea.png   -> art2d/terrain/sea.webp    made seamless (offset blend) for the SVG pattern
 pieces   p-<id>.png  -> art2d/piece/<id>.webp     trimmed; "white" pieces become neutral grey
                                                   so the board can tint them with a multiply filter
+wardens  p-warden-sheet -> art2d/piece/warden-<1..3>[-tint].webp  three ranks on one sheet, see warden_sheet()
 cards    c-/d-.png   -> art2d/card/<id>.webp      card ratio 5:7 (resources c-, development d-)
 icons    i-<id>.png  -> art2d/icon/<id>.webp      goods icons, 128px with an ink outline
 harbor   t-harbor    -> art2d/terrain/harbor.webp shallow water for the 2D harbor tiles
@@ -126,6 +127,153 @@ def piece(src, name):
     ink.putalpha(edge)
     img = Image.alpha_composite(ink, canvas)
     save(img, 'piece', name, quality=90)
+
+
+def clear_checker_sheet(img):
+    """Cut-out for painted art whose "transparent" checkerboard is baked into the pixels and whose object is
+    itself partly grey (steel), so a plain light-grey key would eat it. The checker is dead neutral
+    (saturation 1-2) and comes in patches; painted steel is slightly warm. Steps:
+    1. light neutral pixels connected to the image border;
+    2. enclosed checker patches (coronet gaps): dead neutral pixels in big patches;
+    3. checker cells caught between feathers: dead neutral, right next to red paint;
+    4. enclosed holes framed by steel are flat highlights on the helm: they go back to the object;
+    5. along the red plume's outline, blends of red paint and checker fade out by how red they are."""
+    import numpy as np
+    rgb = img.convert('RGB')
+    im = np.array(rgb).astype(float)
+    r, g, b = im[..., 0], im[..., 1], im[..., 2]
+    lum = im.mean(2)
+    sat = im.max(2) - im.min(2)
+    H, W = lum.shape
+
+    def box(a, rad):
+        p = np.pad(a, rad + 1, mode='edge')
+        s = p.cumsum(0).cumsum(1)
+        k = 2 * rad + 1
+        return (s[k:, k:] - s[:-k, k:] - s[k:, :-k] + s[:-k, :-k])[:H, :W] / (k * k)
+
+    def grow(mask, size):
+        return np.array(Image.fromarray(mask.astype(np.uint8) * 255).filter(ImageFilter.MaxFilter(size))) > 0
+
+    cand = ((sat <= 10) & (lum >= 115) & (lum <= 230)).astype(np.uint8) * 255
+    m = ImageOps.expand(Image.fromarray(cand, 'L'), 3, fill=255)
+    ImageDraw.floodfill(m, (0, 0), 128)
+    bg = (np.array(m) == 128)[3:-3, 3:-3]
+    grey = (sat <= 5) & (lum >= 128) & (lum <= 214)
+    bg |= box(grey.astype(float), 5) >= 0.8
+    red = (r > 50) & (g < r * 0.5) & (b < r * 0.55)
+    bg |= grow(red, 13) & grey & (box(grey.astype(float), 2) >= 0.5)
+    bg = grow(bg, 3) & (sat <= 12)  # the blended rim of the cells too, never coloured paint
+
+    colour = sat > 40
+    lab = ImageOps.expand(Image.fromarray(bg.astype(np.uint8) * 255, 'L'), 1, fill=255)
+    ImageDraw.floodfill(lab, (0, 0), 0)  # drop the outer background, keep enclosed holes
+    enc = np.array(lab)[1:-1, 1:-1] > 0
+    work = Image.fromarray(enc.astype(np.uint8) * 255, 'L').copy()  # fromarray is read-only
+    pick = [255 if v == 100 else 0 for v in range(256)]  # (a lambda in point() is traced, not called)
+    ys, xs = np.nonzero(enc)
+    for y, x in zip(ys.tolist(), xs.tolist()):
+        if work.getpixel((x, y)) != 255:
+            continue
+        ImageDraw.floodfill(work, (x, y), 100)
+        x0, y0, x1, y1 = work.point(pick).getbbox()
+        x0, y0, x1, y1 = max(x0 - 6, 0), max(y0 - 6, 0), min(x1 + 6, W), min(y1 + 6, H)
+        comp = np.array(work.crop((x0, y0, x1, y1))) == 100
+        ring = np.array(Image.fromarray(comp.astype(np.uint8) * 255).filter(ImageFilter.MaxFilter(9))) > 0
+        ring &= ~comp
+        if not ring.any() or colour[y0:y1, x0:x1][ring].mean() < 0.35:
+            bg[y0:y1, x0:x1][comp] = False
+        ImageDraw.floodfill(work, (x, y), 0)
+
+    obj = Image.fromarray((~bg).astype(np.uint8) * 255, 'L')
+    obj = obj.filter(ImageFilter.MaxFilter(5)).filter(ImageFilter.MinFilter(5))  # mend pinholes
+    obj = obj.filter(ImageFilter.MinFilter(3)).filter(ImageFilter.MaxFilter(3))  # drop loose specks
+    obj = obj.filter(ImageFilter.MinFilter(3))
+    a = np.array(obj).astype(float)
+    band = grow(a < 128, 13) & grow(red, 9) & (a >= 128)
+    redness = np.clip((r - np.maximum(g, b) - 25) / 35, 0, 1)
+    a = np.where(band, a * redness, a)
+    out = rgb.copy()
+    out.putalpha(Image.fromarray(a.astype(np.uint8), 'L').filter(ImageFilter.GaussianBlur(0.7)))
+    return out
+
+
+def warden_sheet(src):
+    """p-warden-sheet: the three warden ranks painted side by side (Tripo website, PO 2026-11-29): steel great
+    helms with a red plume on a dark wooden disc. Each rank becomes two sprites on one shared canvas (bases
+    aligned, so the board can swap ranks in the same box):
+      piece/warden-<n>.webp       the helm in its own colours; plume and base desaturated to grey
+      piece/warden-<n>-tint.webp  plume + base only, as neutral shading for the owner-colour multiply tint"""
+    import numpy as np
+    img = clear_checker_sheet(Image.open(src))
+    alpha = np.array(img.getchannel('A'))
+    cols = (alpha > 40).sum(0) > 2
+    runs, start = [], None
+    for x, on in enumerate(list(cols) + [False]):
+        if on and start is None:
+            start = x
+        elif not on and start is not None:
+            runs.append((start, x))
+            start = None
+    runs = sorted(sorted(runs, key=lambda s: s[1] - s[0])[-3:])  # the three pieces, left to right
+    if len(runs) != 3:
+        raise SystemExit(f'p-warden-sheet: expected 3 pieces, found {len(runs)}')
+    parts = []
+    for x0, x1 in runs:
+        piece_img = img.crop((x0, 0, x1, img.height))
+        parts.append(piece_img.crop(piece_img.getchannel('A').point(lambda v: 255 if v > 40 else 0).getbbox()))
+
+    # Shared canvas: bottoms aligned, each piece centred on its wooden base (its widest bottom rows).
+    def base_centre(p):
+        a = np.array(p.getchannel('A')) > 128
+        rows = a[int(p.height * 0.8):]
+        xs = np.nonzero(rows.any(0))[0]
+        return (xs[0] + xs[-1]) / 2
+    centres = [base_centre(p) for p in parts]
+    half = max(max(c, p.width - c) for c, p in zip(centres, parts))
+    cw, ch = int(2 * half) + 4, max(p.height for p in parts) + 4
+    for n, (p, c) in enumerate(zip(parts, centres), start=1):
+        canvas = Image.new('RGBA', (cw, ch), (0, 0, 0, 0))
+        canvas.paste(p, (int(round(cw / 2 - c)), ch - 2 - p.height), p)
+        a = np.array(canvas).astype(float)
+        r, g, b, al = a[..., 0], a[..., 1], a[..., 2], a[..., 3]
+        lum = (r + g + b) / 3
+        mx, mn = a[..., :3].max(2), a[..., :3].min(2)
+        # plume: red paint, soft edge by how red it is
+        plume = np.clip((r - np.maximum(g, b) - 40) / 50, 0, 1) * ((g < r * 0.5) & (b < r * 0.55))
+        # base: dark brown wood. Its colour overlaps the warm shadows on the helm's lower flanks, so it is
+        # also limited to a band above the piece's bottom edge in each column (the disc's front rim).
+        yy = np.arange(ch)[:, None] * np.ones((1, cw))
+        opaque = al > 128
+        bottom = np.where(opaque.any(0), ch - 1 - np.argmax(opaque[::-1], axis=0), 0)
+        in_band = yy > bottom[None, :] - p.height * 0.16
+        brown = (r >= g) & (g >= b - 4) & ((mx - mn) / np.maximum(mx, 1) > 0.2) & (lum < 125) & (r - b < 75)
+        bm = Image.fromarray((brown & in_band).astype(np.uint8) * 255)
+        bm = bm.filter(ImageFilter.MaxFilter(5)).filter(ImageFilter.MinFilter(9)).filter(ImageFilter.MaxFilter(5))
+        base = np.array(bm.filter(ImageFilter.GaussianBlur(1.2))).astype(float) / 255 * in_band
+        mask = np.clip(np.maximum(plume, base), 0, 1)
+        # neutral shading for the multiply tint: lit feathers / wood -> near white, shadows stay dark
+        shade = np.where(plume >= base, np.clip(r / 215, 0, 1), np.clip(lum / 100, 0, 1) * 0.92) * 255
+        tint = np.dstack([shade, shade, shade, al * mask]).clip(0, 255).astype(np.uint8)
+        body = a.copy()
+        for i in range(3):
+            body[..., i] = a[..., i] * (1 - mask) + shade * mask
+        body_img = Image.fromarray(body.clip(0, 255).astype(np.uint8), 'RGBA')
+        tint_img = Image.fromarray(tint, 'RGBA')
+        size = (round(cw * 300 / ch), 300)
+        body_img = body_img.resize(size, Image.LANCZOS)
+        tint_img = tint_img.resize(size, Image.LANCZOS)
+        # thin ink outline like the other pieces, so the steel stands out on stone and snow hexes
+        pad = 8
+        out = Image.new('RGBA', (size[0] + 2 * pad, size[1] + 2 * pad), (0, 0, 0, 0))
+        out.paste(body_img, (pad, pad), body_img)
+        edge = out.getchannel('A').point(lambda v: 255 if v > 90 else 0).filter(ImageFilter.MaxFilter(5))
+        ink = Image.new('RGBA', out.size, INK + (0,))
+        ink.putalpha(edge.filter(ImageFilter.GaussianBlur(0.8)))
+        save(Image.alpha_composite(ink, out), 'piece', f'warden-{n}', quality=90)
+        t_out = Image.new('RGBA', out.size, (0, 0, 0, 0))
+        t_out.paste(tint_img, (pad, pad), tint_img)
+        save(t_out, 'piece', f'warden-{n}-tint', quality=90)
 
 
 INK = (59, 47, 47)
@@ -324,6 +472,8 @@ def main(only):
         src = os.path.join(SRC, f)
         if stem == 't-sea':
             sea(src)
+        elif stem == 'p-warden-sheet':
+            warden_sheet(src)
         elif kind == 't':
             terrain(src, name)
         elif kind == 'p':
