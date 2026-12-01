@@ -4,6 +4,8 @@
 **Ngày review:** 2026-12-01
 **Phương pháp:** Chỉ đọc (read-only) qua GitHub API và file raw trên GitHub. Không clone, không build, không chạy app, không test live trên trình duyệt. Mọi finding dưới đây là bằng chứng tĩnh từ code / docs / e2e suite tại commit trên, cộng với các khẳng định đã có trong e2e. Tỉ lệ contrast là tính gần đúng theo WCAG từ giá trị token, không phải đo từ trình duyệt.
 
+**Cập nhật 2026-12-01 (test live):** Sau review tĩnh, app đã được chạy live bằng Playwright + Chromium 130 trên Vite dev server (`http://127.0.0.1:5173/`, commit `40eefdc`). Kết quả đo live ở **Phụ lục A** cuối báo cáo — xác nhận F-PC-01 (kéo 8px làm mất click), F-PP-01/F-PL-01 (bàn phone 390×386px / 634×230px), F-PP-02 (`.seat-sub`/`.seat-tag` `display: none` trên phone), F-PC-02 (ghim ở 1000×600 → bàn 420×296px), và sửa một phần F-A11-03 (hit-edge tab được bằng bàn phím trong phase đặt đường).
+
 **File đã xem:** `docs/UI.md`, `docs/qa/BUGS.md`, `docs/qa/UI_SMOKE.md`, `packages/client/src/ui/tokens.css`, `styles.css`, `table/table.css`, `table/mobile.css`, `shell/hub.css`, `ui/chrome.css`, `ui/Button.tsx`, `ui/Tooltip.tsx`, `ui/useTapTip.ts`, `ui/Toast.tsx`, `ui/colors.ts`, `ui/useMatchMedia.ts`, `table/GameTable.tsx`, `table/ActionBar.tsx`, `table/HandPanel.tsx`, `table/PlayerCards.tsx`, `board/Board.tsx` (phần pointer/inspect), `packages/e2e/tests/` (đặc biệt `mobile.spec.ts`, `panel-pin.spec.ts`, `tablet-touch.spec.ts`, `small-mobile.spec.ts`, `helpers.ts`), danh sách `docs/qa/screenshots/` + `tablet/` + `mobile/`.
 
 **Định nghĩa màn hình:** PC ≥1181px (tham chiếu 1440×900) · Tablet 641–1180px (1024×768, 820×1180) · Phone dọc ≤640px (390×844, cả 360/320) · Phone ngang ≤520px cao (844×390, 568×320).
@@ -109,4 +111,46 @@
 - **Ghi chú branch:** branch `review/uiux` chưa tạo được (GitHub App 403) và chưa file nào được ghi bởi review này. Báo cáo này là deliverable; nên file nó thành `docs/UIUX-REVIEW.md` khi quyền branch được sửa.
 
 ---
-*Báo cáo này là review tĩnh, read-only. Không có kết quả test live nào được đo ở đây.*
+*Phần chính của báo cáo này là review tĩnh, read-only. Kết quả test live đo ngày 2026-12-01 ở Phụ lục A.*
+
+## Phụ lục A — Kết quả test live (2026-12-01, bổ sung sau review tĩnh)
+
+**Môi trường:** clone local branch `dev` @ `40eefdc`, `pnpm install`, Vite dev server `http://127.0.0.1:5173/` (HTTP 200), Playwright 1.48 + Chromium 130.0.6723.31 (build v1140, tải sau khi được duyệt). Game test: "Chơi ngay" (bạn + 2 bot, bản gốc), chơi hết phase setup (4 click) tới khi nút "Gieo xúc xắc" enable rồi gieo. **0 console error / pageerror ở cả 4 viewport.** Không có horizontal overflow ở trang chủ lẫn bàn chơi.
+
+### A.1 Kích thước bàn cờ — xác nhận F-PP-01 / F-PL-01 / F-PC-02
+
+| Viewport | Bàn cờ (đo live) | % chiều cao | % chiều rộng | Seat sub/tag |
+|---|---|---|---|---|
+| 1440×900 desktop | 1120×676px | 75% | 78% | `.seat-sub` flex, `.seat-tag` block — hiện đầy đủ |
+| 1024×768 tablet | 764×534px | 70% | 75% | hiện đầy đủ |
+| 390×844 phone dọc | 390×386px | **46%** | 100% | `.seat-sub` và `.seat-tag` đều `display: none` |
+| 844×390 phone ngang | 634×230px | **59%** | 75% | `.seat-sub` và `.seat-tag` đều `display: none` |
+
+Số đo phone dọc khớp đúng con số tĩnh (390×386px, 46%). Phone ngang đúng 230px cao như dự đoán tĩnh. Bàn ở 1440×900 đo được 1120×676px, khớp hộp bàn tĩnh.
+
+### A.2 Click bàn cờ — F-PC-01 / BUG-QA-02 xác nhận live
+
+- Click sạch lên `.hit-vertex`: đặt làng thành công (50 hit-vertex còn 0 sau khi đặt, phase chuyển sang đặt đường).
+- **Kéo 8px rồi thả trên cùng một vertex: không đặt được gì** (50 hit-vertex vẫn 50), bàn pan `translate(7.42, 2.78)`. Ngưỡng 5px đúng là điểm vỡ: một cú click chậm / tay nhích nhẹ là mất nước đi, đúng như review tĩnh cảnh báo.
+- Setup hoàn chỉnh bằng click thật ở cả 4 viewport (4 click mỗi ván, nút "Gieo xúc xắc" enable, gieo xong có 2–4 toast).
+
+### A.3 Bàn phím — F-A11-03 được sửa một phần
+
+Kết quả live **tốt hơn** review tĩnh: trong phase đặt đường, các `polygon.hit.hit-edge` **có trong thứ tự Tab** (aria-label "Cạnh: Đồng cỏ 11, Núi 11"), cùng với nút gợi ý (H), zoom, seat, nút build và "Đổi bài". Chu trình Tab lặp sau 14 điểm dừng. Chưa kiểm chứng: hit-vertex có tab được trong phase đặt làng không (chu trình đo được ở phase đặt đường), và phím mũi tên / Enter có di chuyển + đặt piece không (focus vào `svg.board-svg` rồi bấm ArrowRight không đổi focus đo được). Kết luận: bàn cờ không hoàn toàn "không chơi được bằng bàn phím" như F-A11-03 viết — ít nhất edge đã tab được — nhưng flow bàn phím đầy đủ vẫn chưa được chứng minh, `role="application"` vẫn cần đối chiếu.
+
+### A.4 Ghim panel ở 1000×600 — F-PC-02 xác nhận đúng từng pixel
+
+Game Strongholds ở 1000×600: bàn **564×366px** trước khi ghim → mở drawer không đổi → bấm "Ghim bảng cạnh bàn chơi" → bàn còn **420×296px**, đúng con số tĩnh. Panel ghim chiếm ~40% chiều rộng; nội dung "Thành phố của bạn" bị cắt ở đáy panel, và dòng track "Giặc biển · Còn 7 bước" đè lên mép trên-phải của bàn. Ở kích thước này bàn gần như không chơi được như review tĩnh kết luận.
+
+### A.5 Quan sát thêm từ screenshot live
+
+- **Phone dọc (390×844):** top bar "LƯỢT LẬP TRẠI 1" + "Đang xem bàn của: Bạ…" bị cắt (ellipsis); toast "Bot 3 (Vừa) đặt làng (miễn phí)" che hàng hex dưới của bàn; nút tròn dưới cùng có nhãn "Xây" / "Đổi bài". Hub phone: mô tả mode ẩn, chỉ còn art + tên + chip (F-PP-08 đúng).
+- **Phone ngang (844×390):** bàn căn giữa, hex nhỏ nhưng số token vẫn đọc được; guide text wrap 2 dòng; không overflow.
+- **Desktop 1440:** seat trái hiện số bài/thẻ và tag "đang đi"; nút tròn dưới cùng chỉ có icon (không nhãn) — cost build vẫn chỉ hiện khi hover.
+- **Hub 1440:** subtitle "Trò chơi hex — dựng làng, thương lượng, mở rộng" có vẻ bị nền sóng làm mờ chữ ở mép (cần kiểm tra lại bằng mắt trên screenshot `live-home-1440x900-desktop.png`).
+
+### A.6 Kết luận live
+
+5/5 điểm kiểm tra trong kế hoạch live đều có kết quả đo được; 4 điểm xác nhận đúng finding tĩnh (F-PC-01, F-PP-01/F-PL-01, F-PP-02, F-PC-02), 1 điểm (F-A11-03) tốt hơn dự đoán tĩnh một phần. Không phát hiện bug mới ở mức blocker trong flow "Chơi ngay" + setup + gieo xúc xắc. Thứ tự ưu tiên sửa trong §"Ưu tiên sửa trước" giữ nguyên.
+
+*Script probe: `live-probe2.mjs` (home), `live-probe3.mjs` (bàn + setup + roll), `live-probe4.mjs` (kéo/click/bàn phím/ghim), screenshot `live-*.png` trong cùng thư mục làm việc.*
