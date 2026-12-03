@@ -135,7 +135,7 @@ const TILT_MAX = 62;
 const SPIN_STEP = 45;
 const ORBIT_PER_PX = 0.35;
 /** The 3D board is drawn this much larger: tilted, it would look shorter than the flat board. */
-const ZOOM_3D = 1.2;
+const ZOOM_3D = 1.25;
 const clampTilt = (t: number) => Math.min(TILT_MAX, Math.max(TILT_MIN, t));
 
 interface Inspect {
