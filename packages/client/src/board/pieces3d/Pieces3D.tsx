@@ -1,5 +1,6 @@
-// 3D board pieces (PO 2026-12-03): the board itself stays the 2D SVG; every piece standing on it
-// is a real 3D model. The models are made with Forma (tools/forma: .forma scripts ->
+// The 3D board (PO 2026-12-03): the board itself stays the 2D SVG art, tilted and turned in
+// perspective by a CSS transform (board/projection.ts); every piece standing on it is a real 3D
+// model. The models are made with Forma (tools/forma: .forma scripts ->
 // public/assets/models/*.glb) and drawn by three.js in ONE transparent WebGL canvas that Board
 // places between the SVG tiles and the SVG highlights / click targets, so rings, badges and hints
 // stay on top and every click still reaches the SVG.
@@ -8,12 +9,11 @@
 // stand-in (model, ground point, owner...) with use3D (registry.tsx) and hides its 2D drawing
 // once this layer reports 'ready'.
 //
-// View: like the 2D sprites they replace (art2d/piece/*.webp), standing pieces are seen from one
-// true orthographic 3/4 view (no shear: the models keep their exact, symmetric shape), drawn with
-// their footprint centre on the ground point. Flat pieces (roads, cogs) lie along their board edge:
-// seen from the front and above, then turned in the screen plane to the edge's angle.
-// The camera works in canvas pixels; each frame every piece is re-anchored from the board <g>'s
-// screen matrix (pan, zoom and fit of the SVG), so the 3D pieces follow the 2D board exactly.
+// Camera: a perspective camera in canvas pixels that reproduces the CSS perspective exactly (eye
+// PERSPECTIVE px in front of the box centre), and the board plane is tilted / turned by the same
+// rotation as the SVG layers, so a model stands exactly on its 2D spot whatever the view. Standing
+// pieces are upright on the board, turned by YAW so they show two sides; flat pieces (roads, cogs)
+// lie along their edge.
 //
 // Display only: nothing here decides legality.
 import { useEffect, useRef, type RefObject } from 'react';
@@ -21,23 +21,18 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { SIZE } from '../geom';
 import { PLAYER_HEX, seatIndex } from '../../ui/colors';
+import { boardToLocal, localTo3D, PERSPECTIVE, rotation, type BoardView } from '../projection';
 import type { ModelName, Pieces3DStore, Registered } from './registry';
 
 const deg = Math.PI / 180;
-/** Standing pieces: camera height above the horizon and turn of the model (shows its front and +X end). */
-const ELEV = 30 * deg;
+/** Standing pieces are turned this much on the board, so they show their front and +X end. */
 const YAW = -35 * deg;
-/** Flat pieces (roads, cogs): seen more from above, like the flat 2D bar, with a sliver of their side. */
-const FLAT_ELEV = 62 * deg;
 /** Ink outline (as the 2D art), in model units; parts thinner than OUTLINE_MIN get none. */
 const OUTLINE = 0.011;
 const OUTLINE_MIN = 0.035;
 const INK = 0x3b2f2f;
 /** Drop-in animation of a newly placed piece. */
 const DROP_MS = 320;
-/** View depth: standing pieces always in front of flat ones (as the 2D layers draw them), lower = nearer. */
-const STAND_Z = 200_000;
-const Z_PER_PX = 10;
 /** Opacity of a hover preview, and of the pieces of everyone but the seat in focus. */
 const GHOST_OPACITY = 0.55;
 const FADED_OPACITY = 0.18;
@@ -55,13 +50,14 @@ interface Template {
 
 export type Pieces3DStatus = 'ready' | 'failed';
 
+/** The board view (the canvas has the wrap's box). */
+export type View3D = BoardView;
+
 export interface Pieces3DProps {
   /** The pieces to draw (registered by the 2D piece components). */
   store: Pieces3DStore;
-  /** The board's transformed <g>: its screen matrix maps board units to client pixels. */
-  boardG: RefObject<SVGGElement>;
-  /** Changes whenever the board view moves (pan / zoom): triggers a redraw. */
-  view: unknown;
+  /** The board's view (viewBox, pan / zoom, turn and tilt): every change redraws. */
+  view: View3D;
   /** Fade every piece that does not belong to this player (hovering a seat). */
   focusOwner?: string | null;
   onStatus: (s: Pieces3DStatus) => void;
@@ -128,12 +124,8 @@ function shadowTexture(): THREE.Texture {
 
 const reducedMotion = () => typeof window !== 'undefined' && !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 
-/** Fixed orientation of a standing piece in view space: turned by YAW, then tilted towards the viewer. */
-const STAND_Q = new THREE.Quaternion()
-  .setFromAxisAngle(new THREE.Vector3(1, 0, 0), ELEV)
-  .multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), YAW));
-const FLAT_TILT_Q = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), FLAT_ELEV);
-const Z_AXIS = new THREE.Vector3(0, 0, 1);
+const Y_AXIS = new THREE.Vector3(0, 1, 0);
+const YAW_Q = new THREE.Quaternion().setFromAxisAngle(Y_AXIS, YAW);
 
 // ---- One renderer per canvas (StrictMode mounts effects twice on the same canvas) ----------------
 
@@ -165,8 +157,8 @@ interface Events {
 class PieceScene {
   private readonly renderer: THREE.WebGLRenderer;
   private readonly scene = new THREE.Scene();
-  /** Canvas pixels: x right, y up (so a client y maps to -y), the viewer on +z. */
-  private readonly camera = new THREE.OrthographicCamera(0, 1, 0, -1, -1e7, 1e7);
+  /** Canvas pixels: x right, y up (so a client y maps to -y), the viewer on +z; the eye where CSS puts it. */
+  private readonly camera = new THREE.PerspectiveCamera(45, 1, 10, 1e5);
   private readonly placed = new Map<string, Placed>();
   /** When each registered piece (as it is now) first showed up: its drop-in starts then. */
   private readonly seen = new Map<string, { sig: string; t: number }>();
@@ -180,12 +172,17 @@ class PieceScene {
   private frame = 0;
   private disposed = false;
   private readonly q = new THREE.Quaternion();
+  private readonly boardQ = new THREE.Quaternion();
+  private readonly basis = new THREE.Matrix4();
+  private readonly bx = new THREE.Vector3();
+  private readonly by = new THREE.Vector3();
+  private readonly bn = new THREE.Vector3();
   private readonly v = new THREE.Vector3();
   private readonly hsl = { h: 0, s: 0, l: 0 };
 
   constructor(
     private readonly canvas: HTMLCanvasElement,
-    private readonly boardG: RefObject<SVGGElement>,
+    private readonly view: RefObject<View3D>,
     private readonly store: Pieces3DStore,
     private readonly on: Events,
   ) {
@@ -205,8 +202,12 @@ class PieceScene {
     if (!w || !h) return;
     this.renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
     this.renderer.setSize(w, h, false);
-    this.camera.right = w;
-    this.camera.bottom = -h;
+    // CSS perspective: the eye PERSPECTIVE px in front of the box centre, looking straight in.
+    this.camera.fov = (2 * Math.atan(h / 2 / PERSPECTIVE)) / deg;
+    this.camera.aspect = w / h;
+    this.camera.near = PERSPECTIVE * 0.02;
+    this.camera.far = PERSPECTIVE * 20;
+    this.camera.position.set(w / 2, -h / 2, PERSPECTIVE);
     this.camera.updateProjectionMatrix();
     this.invalidate();
   }
@@ -354,29 +355,36 @@ class PieceScene {
 
   /** Re-anchors every piece on the current board view and draws; true while pieces still drop. */
   private render(now: number): boolean {
-    const m = this.boardG.current?.getScreenCTM();
-    if (!m || !this.canvas.clientWidth) return false;
-    const r = this.canvas.getBoundingClientRect();
-    const k = m.a; // client px per board unit (the board is only ever scaled and moved)
+    const v = this.view.current;
+    if (!v || !v.w || !this.canvas.clientWidth) return false;
+    const { w, h } = v;
+    // The board's axes in three.js space (CSS y down -> three.js y up): x, y (down the board) and
+    // the normal towards the viewer. A model stands with +Y on the normal and its front (+Z) facing
+    // down the board.
+    const r = rotation(v.spin, v.tilt);
+    this.bx.set(r[0], -r[3], r[6]);
+    this.by.set(r[1], -r[4], r[7]);
+    this.bn.set(r[2], -r[5], r[8]);
+    this.boardQ.setFromRotationMatrix(this.basis.makeBasis(this.bx, this.bn, this.by));
+    const k = Math.min(v.bw / v.ext.w, v.bh / v.ext.h) * v.tf.s; // px per board unit on the plane
+    const scale = SIZE * k;
     let moving = false;
     for (const pl of this.placed.values()) {
       const it = pl.item;
-      const px = k * it.x + m.e - r.left;
-      const py = m.d * it.y + m.f - r.top;
+      const [u, ww] = boardToLocal(v, it.x, it.y);
+      const [X, Y, Z] = localTo3D(v, u, ww);
       const t = (now - pl.born) / DROP_MS;
       let lift = 0;
       if (t < 1) {
         // Falls from above and lands with a small bounce (easeOutBack).
-        const u = Math.max(0, t) - 1;
-        lift = -(2.6 * u ** 3 + 1.6 * u ** 2) * SIZE * k;
+        const e = Math.max(0, t) - 1;
+        lift = -(2.6 * e ** 3 + 1.6 * e ** 2) * scale;
         moving = true;
       }
       const o = pl.obj;
-      const scale = SIZE * k;
-      if (it.flat) o.quaternion.copy(this.q.setFromAxisAngle(Z_AXIS, -(it.angle ?? 0) * deg)).multiply(FLAT_TILT_Q);
-      else o.quaternion.copy(STAND_Q);
+      o.quaternion.copy(this.boardQ).multiply(it.flat ? this.q.setFromAxisAngle(Y_AXIS, -(it.angle ?? 0) * deg) : YAW_Q);
       o.scale.setScalar(scale);
-      o.position.set(px, -py + lift, (it.flat ? 0 : STAND_Z) + py * Z_PER_PX);
+      o.position.set(w / 2 + X, -(h / 2 + Y), Z).addScaledVector(this.bn, lift);
       if (it.at) {
         // Model units (Z up, -Y to the viewer) -> three.js model space (Y up, +Z to the viewer).
         o.position.add(this.v.set(it.at[0], it.at[2], -it.at[1]).applyQuaternion(o.quaternion).multiplyScalar(scale));
@@ -409,9 +417,11 @@ class PieceScene {
   }
 }
 
-export default function Pieces3D({ store, boardG, view, focusOwner, onStatus, className = 'board-3d' }: Pieces3DProps) {
+export default function Pieces3D({ store, view, focusOwner, onStatus, className = 'board-3d' }: Pieces3DProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const sceneRef = useRef<PieceScene | null>(null);
+  const viewRef = useRef<View3D>(view);
+  viewRef.current = view;
   const latest = useRef({ focusOwner, onStatus });
   latest.current = { focusOwner, onStatus };
 
@@ -425,7 +435,7 @@ export default function Pieces3D({ store, boardG, view, focusOwner, onStatus, cl
       failed: () => alive && latest.current.onStatus('failed'),
     };
     try {
-      s = new PieceScene(canvas, boardG, store, events);
+      s = new PieceScene(canvas, viewRef, store, events);
     } catch {
       latest.current.onStatus('failed');
       return;
@@ -441,8 +451,6 @@ export default function Pieces3D({ store, boardG, view, focusOwner, onStatus, cl
     canvas.addEventListener('webglcontextlost', lost);
     const ro = new ResizeObserver(() => s.resize());
     ro.observe(canvas);
-    const svg = boardG.current?.ownerSVGElement;
-    if (svg) ro.observe(svg);
     return () => {
       alive = false;
       unsubscribe();
@@ -451,7 +459,7 @@ export default function Pieces3D({ store, boardG, view, focusOwner, onStatus, cl
       s.dispose();
       sceneRef.current = null;
     };
-  }, [boardG, store]);
+  }, [store]);
 
   useEffect(() => {
     sceneRef.current?.invalidate();

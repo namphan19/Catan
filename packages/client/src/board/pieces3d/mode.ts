@@ -1,5 +1,6 @@
-// 2D art or 3D models for the pieces (PO 2026-12-03: the board stays 2D, only the pieces standing
-// on it are 3D). Kept tiny and free of three.js so the board can read it without the 3D chunk.
+// The flat 2D board or the 3D board (PO 2026-12-03: the 2D board art tilted / turned in
+// perspective with 3D models for every piece). Kept tiny and free of three.js so the board can
+// read it without the 3D chunk.
 
 const KEY = 'boschtan.pieces3d';
 const DEFAULT = true;

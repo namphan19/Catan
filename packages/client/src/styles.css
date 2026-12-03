@@ -549,7 +549,7 @@ button {
   background: var(--sea);
 }
 
-/* 3D pieces (board/pieces3d): one transparent WebGL canvas over the whole board area, between
+/* 3D board pieces (board/pieces3d): one transparent WebGL canvas over the whole board area, between
    the two SVG layers. Clicks go through to the SVG targets above it. Hover previews have their own
    canvas over the top SVG (.board-3d-ghost), like the 2D preview drawn over the highlights. */
 .board-3d,
@@ -570,6 +570,14 @@ button {
 .board-svg .in-3d,
 .board-svg .in-3d * {
   filter: none !important;
+}
+
+/* 3D board: both SVG layers tilted and turned about their centre (Board / projection.ts), under the
+   wrap's perspective; kept on their own GPU layers so turning the board does not repaint them. */
+.board-wrap-3d .board-svg,
+.board-wrap-3d .board-svg-base {
+  transform-origin: 50% 50%;
+  will-change: transform;
 }
 
 .board-3d-toggle {

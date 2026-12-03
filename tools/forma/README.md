@@ -1,7 +1,7 @@
 # 3D pieces with Forma
 
-The board stays the 2D SVG; only the pieces standing on it are 3D (PO 2026-12-03). The models are
-written as short [Forma](https://github.com/wrong-nebula/forma) scripts (`Forma-Pipe` language),
+The 3D board (PO 2026-12-03) is the 2D SVG board art tilted and turned in perspective, with a 3D
+model for every piece standing on it. The models are written as short [Forma](https://github.com/wrong-nebula/forma) scripts (`Forma-Pipe` language),
 turned into `.glb` files here, and drawn in the game by three.js
 (`packages/client/src/board/pieces3d/Pieces3D.tsx`).
 
@@ -56,18 +56,23 @@ Output: `packages/client/public/assets/models/<piece>.glb` (served to the game) 
 
 ## In the game
 
-- The "3D" button in the board's zoom group switches between the 3D models and the 2D art (saved
-  in `localStorage` `boschtan.pieces3d`; `?pieces3d=0|1` in the URL wins). Without WebGL the board
-  quietly keeps the 2D art. Phones have no zoom group: 3D is on by default.
+- Two board views: the 3D board (default) and the flat 2D board with the painted sprites. The "3D"
+  button in the board's zoom group switches (saved in `localStorage` `boschtan.pieces3d`;
+  `?pieces3d=0|1` in the URL wins). Without WebGL the board quietly stays 2D.
+- 3D board: both SVG layers get a CSS `rotateX(tilt) rotateZ(spin)` under the wrap's `perspective`
+  (`board/projection.ts`), so the browser draws and hit-tests the 2D art in perspective: every
+  click, hint and badge works as in 2D. The three.js camera (`Pieces3D.tsx`) reproduces that
+  perspective exactly, so each model stands on its 2D spot. Mouse: drag turns (left / right) and
+  tilts (up / down), Shift + drag moves, wheel zooms; touch: one finger moves, two fingers zoom and
+  turn; the turn buttons spin by 45 degrees, the fit button resets the view.
 - Each 2D piece component registers its 3D stand-in with `use3D` (`board/pieces3d/registry.tsx`:
   model, ground point, owner, variant tag, offset) right where it computes its 2D placement, and
   hides its 2D drawing (class `in-3d`) while the 3D layer shows. Badges and markers (rank, lair
-  count, toppled "!", fleet skull, Highlands vines) stay 2D on top; ground marks under a model
-  (warden ring, the blocker's pale spot) move under the canvas with `<Ground>`.
-- Standing pieces are seen from one fixed orthographic 3/4 view (`ELEV`, `YAW` in `Pieces3D.tsx`)
-  like the painted sprites, with their footprint centre on the ground point; roads and cogs lie
-  along their edge (`FLAT_ELEV`). Hover previews are see-through models on a second canvas over
-  the highlights. Only `road`, `settlement`, `city` and `blocker` load with the board; the
-  expansion models load when first needed.
-- Still 2D: the pieces under the pointer while dragging a build onto the board, and the tokens
-  (numbers, harbors, rewards, wonder sites, silk).
+  count, toppled "!", fleet skull, Highlands vines) stay 2D on the board; ground marks under a
+  model (warden ring, the blocker's pale spot) move under the canvas with `<Ground>`.
+- Standing pieces stand upright on the board, turned by `YAW` so they show two sides; roads and
+  cogs lie along their edge. Hover previews are see-through models on a second canvas over the
+  highlights. Only `road`, `settlement`, `city` and `blocker` load with the board; the expansion
+  models load when first needed.
+- Still flat: the pieces under the pointer while dragging a build onto the board, and the tokens
+  (numbers, harbors, rewards, wonder sites, silk), which lie on the board.

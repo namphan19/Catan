@@ -1,7 +1,8 @@
-// 3D pieces on the 2D board (PO 2026-12-03): the board stays the 2D SVG; every piece standing on
-// it is a 3D model (made with Forma, tools/forma) drawn by three.js in one canvas between the SVG
-// tiles and the SVG highlights. Each 2D piece registers its 3D stand-in and stays in the DOM,
-// invisible (.in-3d). The board's "3D" button turns them off (back to the 2D art).
+// The 3D board (PO 2026-12-03): the 2D board art tilted and turned in perspective (CSS 3D transform
+// on the SVG layers), every piece standing on it a 3D model (made with Forma, tools/forma) drawn by
+// three.js in one canvas between the SVG tiles and the SVG highlights, with a matching camera.
+// Each 2D piece registers its 3D stand-in and stays in the DOM, invisible (.in-3d). The turn
+// buttons spin the board; the "3D" button switches to the flat 2D board.
 import fs from 'node:fs';
 import path from 'node:path';
 import { test, expect, type Page } from '@playwright/test';
@@ -24,7 +25,7 @@ async function expectAllIn3D(page: Page, count: number): Promise<void> {
   expect(new Set(hidden)).toEqual(new Set(['0']));
 }
 
-test('3D pieces stand on the 2D board; the 3D button switches back to the 2D art', async ({ page }, testInfo) => {
+test('3D board: setup played on a turned board; the 3D button switches to the flat 2D board', async ({ page }, testInfo) => {
   test.setTimeout(120_000);
   const errors = captureErrors(page);
   const project = testInfo.project.name;
@@ -34,12 +35,19 @@ test('3D pieces stand on the 2D board; the 3D button switches back to the 2D art
   await pickMode(page, 'sh');
   await page.getByRole('button', { name: VI.start }).click();
   await confirmCover(page);
-  await playSetupUntilRoll(page);
-
-  // On by default: 4 settlements + 4 cities + 8 roads, all drawn in 3D.
   const toggle = page.locator('.board-3d-toggle');
   const canvas = page.locator('canvas.board-3d');
   await expect(toggle).toHaveAttribute('aria-pressed', 'true');
+  // Tilted by default; turn it a quarter round and play the whole setup on it (clicks go through
+  // the perspective to the right spots).
+  const svgTransform = () => page.locator('.board-svg').evaluate((e) => (e as SVGElement).style.transform);
+  expect(await svgTransform()).toContain('rotateX(40deg)');
+  await page.locator('.board-spin[data-dir="right"]').click();
+  await page.locator('.board-spin[data-dir="right"]').click();
+  await expect.poll(svgTransform).toContain('rotateZ(90deg)');
+  await playSetupUntilRoll(page);
+
+  // 4 settlements + 4 cities + 8 roads, all drawn in 3D.
   await expectAllIn3D(page, 16);
   // The 2D twins are still there (owners, tooltips); clicks go through the canvas.
   await expect(page.locator('.piece-city')).toHaveCount(4);
@@ -54,6 +62,7 @@ test('3D pieces stand on the 2D board; the 3D button switches back to the 2D art
   await expect(toggle).toHaveAttribute('aria-pressed', 'false');
   await expect(canvas).toHaveCount(0);
   await expect(page.locator('.board-svg .in-3d')).toHaveCount(0);
+  expect(await svgTransform()).toBe('');
   expect(await page.evaluate(() => localStorage.getItem('boschtan.pieces3d'))).toBe('0');
   await toggle.click();
   await expectAllIn3D(page, 16);
