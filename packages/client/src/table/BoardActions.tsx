@@ -402,6 +402,14 @@ export function SpotMenu({
   }, [onClose]);
   // Keep every button and label inside the board area (a spot near the edge used to cut the ring).
   useLayoutEffect(() => {
+    // Measured again once the 160 ms pop-in (scale 0.9 -> 1) is over: mid-animation the ring is smaller.
+    fit();
+    const again = window.setTimeout(fit, 200);
+    return () => window.clearTimeout(again);
+    // Measure once per opened spot (the shift itself moves the children).
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open.id, open.x, open.y]);
+  function fit() {
     const el = ref.current;
     const area = el?.closest('.board-area');
     if (!el || !area) return;
@@ -422,9 +430,7 @@ export function SpotMenu({
     const dx = x0 < a.left + m ? a.left + m - x0 : x1 > a.right - m ? a.right - m - x1 : 0;
     const dy = y0 < a.top + m ? a.top + m - y0 : y1 > a.bottom - m ? a.bottom - m - y1 : 0;
     if (dx || dy) setShift((s) => ({ x: s.x + dx, y: s.y + dy }));
-    // Measure once per opened spot (the shift itself moves the children).
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open.id, open.x, open.y]);
+  }
   const items = entry.items;
   if (items.length === 0) return null;
   const color = playerColor(owner);
