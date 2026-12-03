@@ -305,18 +305,24 @@ export function Blocker({ hexId }: { hexId: string }) {
   );
 }
 
-/** All placed pieces (roads + buildings) for one board. */
-export function PiecesLayer({ pieces, graph }: { pieces: Pieces; graph: Graph }) {
+/** Building kinds the 3D layer draws (board/pieces3d); everything else stays 2D. */
+const IN_3D = new Set(['settlement', 'city']);
+
+/**
+ * All placed pieces (roads + buildings) for one board. With `hidden3d` the pieces the 3D layer
+ * draws stay in the DOM (owner, tooltip, tests) but are invisible (.in-3d, see styles.css).
+ */
+export function PiecesLayer({ pieces, graph, hidden3d = false }: { pieces: Pieces; graph: Graph; hidden3d?: boolean }) {
   return (
-    <g className="pieces">
+    <g className={hidden3d ? 'pieces pieces-3d' : 'pieces'}>
       {/* data-piece-owner: lets the board fade everyone else's pieces (hovering a seat). */}
       {Object.entries(pieces.roads).map(([e, player]) => (
-        <g key={e} data-piece-owner={player}>
+        <g key={e} data-piece-owner={player} className="in-3d">
           <Road edge={e as EdgeId} player={player} graph={graph} />
         </g>
       ))}
       {Object.entries(pieces.buildings).map(([v, b]) => (
-        <g key={v} data-piece-owner={b.owner}>
+        <g key={v} data-piece-owner={b.owner} className={IN_3D.has(b.kind) ? 'in-3d' : undefined}>
           <Building v={v as VertexId} kind={b.kind} player={b.owner} />
         </g>
       ))}

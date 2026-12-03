@@ -46,7 +46,8 @@
 
 /* The board is fitted into the free middle; the sea (drawn far past the viewBox) still covers the
    whole table, so the HUD margins read as open water, not as empty bars. */
-.hud .board-svg {
+.hud .board-svg,
+.hud .board-svg-base {
   position: absolute;
   top: var(--inset-top);
   right: var(--inset-right);

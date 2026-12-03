@@ -181,6 +181,7 @@ export const en: Record<string, string> = {
   board_hex: 'Hex',
   board_here: 'at {id}',
   board_hints: 'Board hints (H)',
+  board_pieces3d: '3D pieces (off: the 2D art)',
   board_spotMenu: 'Actions here',
   board_harborTrade: 'Trade with the bank at this {r}:1 harbor',
   board_inspectRoll: 'On a roll of {n} (about {p}% of rolls):',

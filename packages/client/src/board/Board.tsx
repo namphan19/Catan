@@ -12,6 +12,8 @@
 // - `focusOwner` fades everyone else's pieces; `autoFocus` zooms to clustered picks on touch screens.
 import {
   createContext,
+  lazy,
+  Suspense,
   useCallback,
   useContext,
   useEffect,
@@ -38,7 +40,12 @@ import { art2dUrl, useAssets } from './assets';
 import { hexAt, isCoarsePointer, nearestSpot, snapRadiusPx, spotsBox, swallowNextClick } from './interact';
 import { useI18n } from '../i18n';
 import { GameIcon } from '../ui/GameIcon';
+import { readPieces3D, writePieces3D } from './pieces3d/mode';
+import type { Pieces3DStatus } from './pieces3d/Pieces3D';
 import './interact.css';
+
+// three.js + the models load only when the 3D pieces are on (own chunk).
+const Pieces3D = lazy(() => import('./pieces3d/Pieces3D'));
 
 /** A piece being dragged to one of `targets` (board spot ids). */
 export interface DragOpts {
@@ -195,6 +202,17 @@ export function Board({
   const svgRef = useRef<SVGSVGElement>(null);
   const gRef = useRef<SVGGElement>(null);
   const [tf, setTf] = useState<Tf>({ s: 1, tx: 0, ty: 0 });
+  // 3D pieces (PO 2026-12-03): the board stays 2D, roads / settlements / cities are 3D models in a
+  // WebGL canvas between the tiles and the highlights. The 2D pieces stay in the DOM (tooltips,
+  // owners, tests) but turn invisible once the 3D ones are drawn; no WebGL -> 2D as before.
+  const [p3dOn, setP3dOn] = useState(readPieces3D);
+  const [p3dStatus, setP3dStatus] = useState<Pieces3DStatus | 'loading'>('loading');
+  const show3d = p3dOn && p3dStatus === 'ready';
+  const togglePieces3D = () => {
+    writePieces3D(!p3dOn);
+    setP3dStatus('loading');
+    setP3dOn(!p3dOn);
+  };
   const drag = useRef<{ x: number; y: number; tx: number; ty: number; active: boolean } | null>(null);
   const hl = highlights ?? EMPTY_HIGHLIGHTS;
   const hlIds = useMemo(() => [...hl.vertices, ...hl.edges, ...hl.hexes], [hl]);
@@ -646,25 +664,15 @@ export function Board({
     <BoardCtx.Provider value={api}>
       <div className="board-wrap" ref={wrapRef}>
         {focusOwner && <style>{focusCss(focusOwner)}</style>}
-        <svg
-          ref={svgRef}
-          className={`board-svg${focusOwner ? ' focusing' : ''}`}
-          viewBox={`${ext.x} ${ext.y} ${ext.w} ${ext.h}`}
-          role="application"
-          aria-label={t('appTitle')}
-          onPointerDown={onPointerDown}
-          onPointerMove={onPointerMove}
-          onPointerLeave={onPointerLeave}
-          onContextMenu={onContextMenu}
-          onClick={onSvgClick}
-        >
+        {/* Two SVG layers with the same viewBox and transform: the board itself below, the pieces,
+            highlights and click targets above, so the 3D pieces' canvas can sit in between. */}
+        <svg className="board-svg-base" viewBox={`${ext.x} ${ext.y} ${ext.w} ${ext.h}`} aria-hidden="true">
           <defs>
             <pattern id="seaPat" width={seaTile} height={seaTile} patternUnits="userSpaceOnUse">
               <image href={seaPath} width={seaTile} height={seaTile} preserveAspectRatio="none" />
             </pattern>
-            <PieceTintDefs />
           </defs>
-          <g ref={gRef} transform={`translate(${tf.tx} ${tf.ty}) scale(${tf.s})`}>
+          <g transform={`translate(${tf.tx} ${tf.ty}) scale(${tf.s})`}>
             {/* The sea reaches far beyond the viewBox: the letterboxed area around the fitted
                 board (and any pan / zoom-out) shows the same wave pattern, never a flat seam. */}
             <rect
@@ -694,7 +702,37 @@ export function Board({
             {board.harbors.map((hb, i) => (
               <Harbor key={i} harbor={hb} graph={graph} isLand={isLand} />
             ))}
-            <PiecesLayer pieces={pieces} graph={graph} />
+          </g>
+        </svg>
+        {p3dOn && p3dStatus !== 'failed' && (
+          <Suspense fallback={null}>
+            <Pieces3D
+              pieces={pieces}
+              graph={graph}
+              boardG={gRef}
+              view={tf}
+              focusOwner={focusOwner}
+              onStatus={setP3dStatus}
+            />
+          </Suspense>
+        )}
+        <svg
+          ref={svgRef}
+          className={`board-svg${focusOwner ? ' focusing' : ''}`}
+          viewBox={`${ext.x} ${ext.y} ${ext.w} ${ext.h}`}
+          role="application"
+          aria-label={t('appTitle')}
+          onPointerDown={onPointerDown}
+          onPointerMove={onPointerMove}
+          onPointerLeave={onPointerLeave}
+          onContextMenu={onContextMenu}
+          onClick={onSvgClick}
+        >
+          <defs>
+            <PieceTintDefs />
+          </defs>
+          <g ref={gRef} transform={`translate(${tf.tx} ${tf.ty}) scale(${tf.s})`}>
+            <PiecesLayer pieces={pieces} graph={graph} hidden3d={show3d} />
             {board.blocker && <Blocker hexId={board.blocker} />}
             {overlay}
             <HighlightsLayer hl={shownHl} graph={graph} labels={dragView ? undefined : spotLabels} hot={dragView ? undefined : hotSpots} />
@@ -806,6 +844,16 @@ export function Board({
         )}
         <div className="board-zoom">
           {controls}
+          <button
+            type="button"
+            className={`btn btn-icon board-3d-toggle${p3dOn ? ' on' : ''}`}
+            aria-pressed={p3dOn}
+            aria-label={t('board_pieces3d')}
+            title={t('board_pieces3d')}
+            onClick={togglePieces3D}
+          >
+            3D
+          </button>
           <button type="button" className="btn btn-icon" onClick={() => zoomBy(1.25)} aria-label={t('board_zoomIn')}>
             <GameIcon name="plus" size={18} />
           </button>

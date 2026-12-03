@@ -197,3 +197,4 @@ body.board-dragging * { cursor: grabbing !important; user-select: none; }
   .harbor-hit,
   .ba-steal-pulse { animation: none; }
 }
+.board-3d-toggle.on { color: #e8c467; }

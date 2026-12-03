@@ -191,6 +191,7 @@ export const vi: Record<string, string> = {
   board_hex: 'Ô',
   board_here: 'tại {id}',
   board_hints: 'Gợi ý trên bàn cờ (H)',
+  board_pieces3d: 'Quân cờ 3D (tắt: hình 2D)',
   board_spotMenu: 'Hành động tại đây',
   board_harborTrade: 'Đổi bài với ngân hàng qua cảng {r}:1',
   board_inspectRoll: 'Khi đổ {n} (khoảng {p}% số lần đổ):',
