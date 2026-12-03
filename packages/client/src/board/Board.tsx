@@ -42,6 +42,7 @@ import { useI18n } from '../i18n';
 import { GameIcon } from '../ui/GameIcon';
 import { readPieces3D, writePieces3D } from './pieces3d/mode';
 import type { Pieces3DStatus } from './pieces3d/Pieces3D';
+import { Pieces3DContext, Pieces3DStore } from './pieces3d/registry';
 import './interact.css';
 
 // three.js + the models load only when the 3D pieces are on (own chunk).
@@ -202,15 +203,32 @@ export function Board({
   const svgRef = useRef<SVGSVGElement>(null);
   const gRef = useRef<SVGGElement>(null);
   const [tf, setTf] = useState<Tf>({ s: 1, tx: 0, ty: 0 });
-  // 3D pieces (PO 2026-12-03): the board stays 2D, roads / settlements / cities are 3D models in a
-  // WebGL canvas between the tiles and the highlights. The 2D pieces stay in the DOM (tooltips,
-  // owners, tests) but turn invisible once the 3D ones are drawn; no WebGL -> 2D as before.
+  // 3D pieces (PO 2026-12-03): the board stays 2D, every piece on it is a 3D model in a WebGL
+  // canvas between the tiles and the highlights. Each 2D piece registers its 3D stand-in (use3D,
+  // pieces3d/registry) and stays in the DOM (tooltips, owners, tests), invisible once the 3D ones
+  // are drawn; no WebGL -> 2D as before.
   const [p3dOn, setP3dOn] = useState(readPieces3D);
   const [p3dStatus, setP3dStatus] = useState<Pieces3DStatus | 'loading'>('loading');
   const show3d = p3dOn && p3dStatus === 'ready';
+  const [p3dStore] = useState(() => new Pieces3DStore());
+  const [groundG, setGroundG] = useState<SVGGElement | null>(null);
+  const p3dCtx = useMemo(
+    () => ({ store: p3dOn && p3dStatus !== 'failed' ? p3dStore : null, shown: show3d, ghost: false, ground: groundG }),
+    [p3dOn, p3dStatus, p3dStore, show3d, groundG],
+  );
+  // Hover previews (`ghost`) are drawn OVER the highlights, as in 2D: their own small 3D layer above
+  // the top SVG, created on the first hover (touch screens never hover, so never pay for it).
+  const [ghostStore] = useState(() => new Pieces3DStore());
+  const [ghostLayer, setGhostLayer] = useState<Pieces3DStatus | 'loading' | null>(null);
+  const ghostLayerOn = show3d && ghostLayer !== null && ghostLayer !== 'failed';
+  const p3dGhostCtx = useMemo(
+    () => ({ store: ghostLayerOn ? ghostStore : null, shown: ghostLayerOn && ghostLayer === 'ready', ghost: true, ground: groundG }),
+    [ghostLayerOn, ghostLayer, ghostStore, groundG],
+  );
   const togglePieces3D = () => {
     writePieces3D(!p3dOn);
     setP3dStatus('loading');
+    setGhostLayer(null);
     setP3dOn(!p3dOn);
   };
   const drag = useRef<{ x: number; y: number; tx: number; ty: number; active: boolean } | null>(null);
@@ -529,6 +547,9 @@ export function Board({
 
   // ---- Mouse hover: preview the piece, inspect a number token ----------------------------------
   const [hoverSpot, setHoverSpot] = useState<string | null>(null);
+  useEffect(() => {
+    if (show3d && hoverSpot && ghost && ghostLayer === null) setGhostLayer('loading');
+  }, [show3d, hoverSpot, ghost, ghostLayer]);
   useEffect(() => setHoverSpot(null), [hlIds]);
   const onPointerMove = (e: React.PointerEvent<SVGSVGElement>) => {
     if (e.pointerType !== 'mouse' || drag.current?.active || dragView) return;
@@ -662,218 +683,226 @@ export function Board({
 
   return (
     <BoardCtx.Provider value={api}>
-      <div className="board-wrap" ref={wrapRef}>
-        {focusOwner && <style>{focusCss(focusOwner)}</style>}
-        {/* Two SVG layers with the same viewBox and transform: the board itself below, the pieces,
-            highlights and click targets above, so the 3D pieces' canvas can sit in between. */}
-        <svg className="board-svg-base" viewBox={`${ext.x} ${ext.y} ${ext.w} ${ext.h}`} aria-hidden="true">
-          <defs>
-            <pattern id="seaPat" width={seaTile} height={seaTile} patternUnits="userSpaceOnUse">
-              <image href={seaPath} width={seaTile} height={seaTile} preserveAspectRatio="none" />
-            </pattern>
-          </defs>
-          <g transform={`translate(${tf.tx} ${tf.ty}) scale(${tf.s})`}>
-            {/* The sea reaches far beyond the viewBox: the letterboxed area around the fitted
-                board (and any pan / zoom-out) shows the same wave pattern, never a flat seam. */}
-            <rect
-              className="board-sea"
-              x={ext.x - SEA_PAD}
-              y={ext.y - SEA_PAD}
-              width={ext.w + 2 * SEA_PAD}
-              height={ext.h + 2 * SEA_PAD}
-              fill={seaOk ? 'url(#seaPat)' : 'var(--sea)'}
-            />
-            {/* Sand bed under every tile (island + sea ring): tiles are drawn a little smaller
-                than their cell (HexTile TILE_GAP), so this shows as a seam between neighbours. */}
-            <g className="board-bed" style={{ filter: 'drop-shadow(0 3px 4px rgba(27, 21, 18, 0.45))' }}>
-              {[...board.hexes, ...seaRing].map((h) => (
-                <polygon key={`bed-${h.q},${h.r}`} points={hexPoints(h.q, h.r)} fill="#CDB27C" stroke="#CDB27C" strokeWidth={1.5} pointerEvents="none" />
-              ))}
-            </g>
-            {seaRing.map((h) => (
-              <SeaTile key={`sea-${h.q},${h.r}`} q={h.q} r={h.r} />
-            ))}
-            {board.hexes.map((h) => (
-              <HexTile key={h.id} hex={h} producing={producing?.has(h.id)} />
-            ))}
-            {sameNumber.map((id) => (
-              <polygon key={`same${id}`} points={hexPointsOf(id)} className={id === inspect?.hex ? 'hex-same main' : 'hex-same'} />
-            ))}
-            {board.harbors.map((hb, i) => (
-              <Harbor key={i} harbor={hb} graph={graph} isLand={isLand} />
-            ))}
-          </g>
-        </svg>
-        {p3dOn && p3dStatus !== 'failed' && (
-          <Suspense fallback={null}>
-            <Pieces3D
-              pieces={pieces}
-              graph={graph}
-              boardG={gRef}
-              view={tf}
-              focusOwner={focusOwner}
-              onStatus={setP3dStatus}
-            />
-          </Suspense>
-        )}
-        <svg
-          ref={svgRef}
-          className={`board-svg${focusOwner ? ' focusing' : ''}`}
-          viewBox={`${ext.x} ${ext.y} ${ext.w} ${ext.h}`}
-          role="application"
-          aria-label={t('appTitle')}
-          onPointerDown={onPointerDown}
-          onPointerMove={onPointerMove}
-          onPointerLeave={onPointerLeave}
-          onContextMenu={onContextMenu}
-          onClick={onSvgClick}
-        >
-          <defs>
-            <PieceTintDefs />
-          </defs>
-          <g ref={gRef} transform={`translate(${tf.tx} ${tf.ty}) scale(${tf.s})`}>
-            <PiecesLayer pieces={pieces} graph={graph} hidden3d={show3d} />
-            {board.blocker && <Blocker hexId={board.blocker} />}
-            {overlay}
-            <HighlightsLayer hl={shownHl} graph={graph} labels={dragView ? undefined : spotLabels} hot={dragView ? undefined : hotSpots} />
-            {hoverSpot && ghost && !dragView && (
-              <g className="board-ghost" aria-hidden="true">
-                {ghost(hoverSpot)}
-              </g>
-            )}
-
-            {/* Click targets: only highlighted spots are interactive (pointer-events in CSS). */}
-            {[...hl.vertices].map((v) => (
-              <circle
-                key={`hitv${v}`}
-                cx={vertexPos(v as VertexId).x}
-                cy={vertexPos(v as VertexId).y}
-                r={SIZE * 0.3}
-                className="hit hit-vertex"
-                role="button"
-                tabIndex={0}
-                aria-label={spotLabel(graph.vertexHexes[v as VertexId], 'board_vertex')}
-                data-id={v}
-                onClick={(e) => {
-                  e.stopPropagation();
-                  onVertex?.(v as VertexId);
-                }}
-                onKeyDown={keyAct(() => onVertex?.(v as VertexId))}
-              >
-                <title>{spotLabel(graph.vertexHexes[v as VertexId], 'board_vertex')}</title>
-              </circle>
-            ))}
-            {[...hl.edges].map((e) => (
-              <EdgeHit
-                key={`hite${e}`}
-                edge={e as EdgeId}
-                layout={layout}
-                onEdge={onEdge}
-                label={spotLabel(graph.edgeHexes[e as EdgeId], 'board_edge')}
+      <Pieces3DContext.Provider value={p3dCtx}>
+        <div className="board-wrap" ref={wrapRef}>
+          {focusOwner && <style>{focusCss(focusOwner)}</style>}
+          {/* Two SVG layers with the same viewBox and transform: the board itself below, the pieces,
+              highlights and click targets above, so the 3D pieces' canvas can sit in between. */}
+          <svg className={`board-svg-base${focusOwner ? ' focusing' : ''}`} viewBox={`${ext.x} ${ext.y} ${ext.w} ${ext.h}`} aria-hidden="true">
+            <defs>
+              <pattern id="seaPat" width={seaTile} height={seaTile} patternUnits="userSpaceOnUse">
+                <image href={seaPath} width={seaTile} height={seaTile} preserveAspectRatio="none" />
+              </pattern>
+            </defs>
+            <g transform={`translate(${tf.tx} ${tf.ty}) scale(${tf.s})`}>
+              {/* The sea reaches far beyond the viewBox: the letterboxed area around the fitted
+                  board (and any pan / zoom-out) shows the same wave pattern, never a flat seam. */}
+              <rect
+                className="board-sea"
+                x={ext.x - SEA_PAD}
+                y={ext.y - SEA_PAD}
+                width={ext.w + 2 * SEA_PAD}
+                height={ext.h + 2 * SEA_PAD}
+                fill={seaOk ? 'url(#seaPat)' : 'var(--sea)'}
               />
-            ))}
-            {[...hl.hexes].map((h) => (
-              <polygon
-                key={`hith${h}`}
-                points={hexPointsOf(h)}
-                className="hit hit-hex"
-                role="button"
-                tabIndex={0}
-                aria-label={`${t('board_hex')} ${hexName(h)}`}
-                data-id={h}
-                onClick={(e) => {
-                  e.stopPropagation();
-                  onHex?.(h as HexId);
-                }}
-                onKeyDown={keyAct(() => onHex?.(h as HexId))}
-              >
-                <title>{`${t('board_hex')} ${hexName(h)}`}</title>
-              </polygon>
-            ))}
-            {/* Harbors the viewer trades through: a tap opens the bank trade at that rate. */}
-            {[...(harborActive ?? [])].map((i) => {
-              const hb = board.harbors[i];
-              if (!hb) return null;
-              const c = harborTileCentre(graph, hb.edge, isLand);
-              const label = t('board_harborTrade', { r: hb.ratio });
-              return (
+              {/* Sand bed under every tile (island + sea ring): tiles are drawn a little smaller
+                  than their cell (HexTile TILE_GAP), so this shows as a seam between neighbours. */}
+              <g className="board-bed" style={{ filter: 'drop-shadow(0 3px 4px rgba(27, 21, 18, 0.45))' }}>
+                {[...board.hexes, ...seaRing].map((h) => (
+                  <polygon key={`bed-${h.q},${h.r}`} points={hexPoints(h.q, h.r)} fill="#CDB27C" stroke="#CDB27C" strokeWidth={1.5} pointerEvents="none" />
+                ))}
+              </g>
+              {seaRing.map((h) => (
+                <SeaTile key={`sea-${h.q},${h.r}`} q={h.q} r={h.r} />
+              ))}
+              {board.hexes.map((h) => (
+                <HexTile key={h.id} hex={h} producing={producing?.has(h.id)} />
+              ))}
+              {sameNumber.map((id) => (
+                <polygon key={`same${id}`} points={hexPointsOf(id)} className={id === inspect?.hex ? 'hex-same main' : 'hex-same'} />
+              ))}
+              {board.harbors.map((hb, i) => (
+                <Harbor key={i} harbor={hb} graph={graph} isLand={isLand} />
+              ))}
+              {/* Ground marks of the 3D pieces (registry Ground): under the 3D canvas. */}
+              <g className="board-ground" ref={setGroundG} />
+            </g>
+          </svg>
+          {p3dOn && p3dStatus !== 'failed' && (
+            <Suspense fallback={null}>
+              <Pieces3D
+                store={p3dStore}
+                boardG={gRef}
+                view={tf}
+                focusOwner={focusOwner}
+                onStatus={setP3dStatus}
+              />
+            </Suspense>
+          )}
+          <svg
+            ref={svgRef}
+            className={`board-svg${focusOwner ? ' focusing' : ''}`}
+            viewBox={`${ext.x} ${ext.y} ${ext.w} ${ext.h}`}
+            role="application"
+            aria-label={t('appTitle')}
+            onPointerDown={onPointerDown}
+            onPointerMove={onPointerMove}
+            onPointerLeave={onPointerLeave}
+            onContextMenu={onContextMenu}
+            onClick={onSvgClick}
+          >
+            <defs>
+              <PieceTintDefs />
+            </defs>
+            <g ref={gRef} transform={`translate(${tf.tx} ${tf.ty}) scale(${tf.s})`}>
+              <PiecesLayer pieces={pieces} graph={graph} />
+              {board.blocker && <Blocker hexId={board.blocker} />}
+              {overlay}
+              <HighlightsLayer hl={shownHl} graph={graph} labels={dragView ? undefined : spotLabels} hot={dragView ? undefined : hotSpots} />
+              {hoverSpot && ghost && !dragView && (
+                <g className="board-ghost" aria-hidden="true">
+                  <Pieces3DContext.Provider value={p3dGhostCtx}>{ghost(hoverSpot)}</Pieces3DContext.Provider>
+                </g>
+              )}
+
+              {/* Click targets: only highlighted spots are interactive (pointer-events in CSS). */}
+              {[...hl.vertices].map((v) => (
                 <circle
-                  key={`harbor${i}`}
-                  cx={c.x}
-                  cy={c.y}
-                  r={SIZE * 0.46}
-                  className="harbor-hit"
+                  key={`hitv${v}`}
+                  cx={vertexPos(v as VertexId).x}
+                  cy={vertexPos(v as VertexId).y}
+                  r={SIZE * 0.3}
+                  className="hit hit-vertex"
                   role="button"
                   tabIndex={0}
-                  aria-label={label}
-                  data-kind={hb.kind}
+                  aria-label={spotLabel(graph.vertexHexes[v as VertexId], 'board_vertex')}
+                  data-id={v}
                   onClick={(e) => {
                     e.stopPropagation();
-                    onHarbor?.(i);
+                    onVertex?.(v as VertexId);
                   }}
-                  onKeyDown={keyAct(() => onHarbor?.(i))}
+                  onKeyDown={keyAct(() => onVertex?.(v as VertexId))}
                 >
-                  <title>{label}</title>
+                  <title>{spotLabel(graph.vertexHexes[v as VertexId], 'board_vertex')}</title>
                 </circle>
-              );
-            })}
-            {overlayTop}
-            {dragView && (
-              <g className="board-drag" aria-hidden="true">
-                {dragView.over && <DropRing graph={graph} id={dragView.over} />}
-                <g transform={`translate(${dragView.x} ${dragView.y})`} className="board-drag-ghost">
-                  {dragView.ghost ?? <circle r={SIZE * 0.24} className="board-drag-dot" />}
+              ))}
+              {[...hl.edges].map((e) => (
+                <EdgeHit
+                  key={`hite${e}`}
+                  edge={e as EdgeId}
+                  layout={layout}
+                  onEdge={onEdge}
+                  label={spotLabel(graph.edgeHexes[e as EdgeId], 'board_edge')}
+                />
+              ))}
+              {[...hl.hexes].map((h) => (
+                <polygon
+                  key={`hith${h}`}
+                  points={hexPointsOf(h)}
+                  className="hit hit-hex"
+                  role="button"
+                  tabIndex={0}
+                  aria-label={`${t('board_hex')} ${hexName(h)}`}
+                  data-id={h}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onHex?.(h as HexId);
+                  }}
+                  onKeyDown={keyAct(() => onHex?.(h as HexId))}
+                >
+                  <title>{`${t('board_hex')} ${hexName(h)}`}</title>
+                </polygon>
+              ))}
+              {/* Harbors the viewer trades through: a tap opens the bank trade at that rate. */}
+              {[...(harborActive ?? [])].map((i) => {
+                const hb = board.harbors[i];
+                if (!hb) return null;
+                const c = harborTileCentre(graph, hb.edge, isLand);
+                const label = t('board_harborTrade', { r: hb.ratio });
+                return (
+                  <circle
+                    key={`harbor${i}`}
+                    cx={c.x}
+                    cy={c.y}
+                    r={SIZE * 0.46}
+                    className="harbor-hit"
+                    role="button"
+                    tabIndex={0}
+                    aria-label={label}
+                    data-kind={hb.kind}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onHarbor?.(i);
+                    }}
+                    onKeyDown={keyAct(() => onHarbor?.(i))}
+                  >
+                    <title>{label}</title>
+                  </circle>
+                );
+              })}
+              {overlayTop}
+              {dragView && (
+                <g className="board-drag" aria-hidden="true">
+                  {dragView.over && <DropRing graph={graph} id={dragView.over} />}
+                  <g transform={`translate(${dragView.x} ${dragView.y})`} className="board-drag-ghost">
+                    {dragView.ghost ?? <circle r={SIZE * 0.24} className="board-drag-dot" />}
+                  </g>
                 </g>
-              </g>
-            )}
-          </g>
-        </svg>
-        {inspect && renderInspect && (
-          <div
-            className="board-inspect"
-            role="tooltip"
-            style={{
-              left: inspect.x,
-              top: inspect.y,
-              // Open towards the roomier side so the card never leaves the board.
-              transform: `translate(${inspect.x > wrapW / 2 ? 'calc(-100% - 14px)' : '14px'}, ${inspect.y > wrapH / 2 ? 'calc(-100% - 10px)' : '10px'})`,
-            }}
-          >
-            {renderInspect(inspect.hex)}
+              )}
+            </g>
+          </svg>
+          {ghostLayerOn && (
+            <Suspense fallback={null}>
+              <Pieces3D store={ghostStore} boardG={gRef} view={tf} onStatus={setGhostLayer} className="board-3d-ghost" />
+            </Suspense>
+          )}
+          {inspect && renderInspect && (
+            <div
+              className="board-inspect"
+              role="tooltip"
+              style={{
+                left: inspect.x,
+                top: inspect.y,
+                // Open towards the roomier side so the card never leaves the board.
+                transform: `translate(${inspect.x > wrapW / 2 ? 'calc(-100% - 14px)' : '14px'}, ${inspect.y > wrapH / 2 ? 'calc(-100% - 10px)' : '10px'})`,
+              }}
+            >
+              {renderInspect(inspect.hex)}
+            </div>
+          )}
+          <div className="board-zoom">
+            {controls}
+            <button
+              type="button"
+              className={`btn btn-icon board-3d-toggle${p3dOn ? ' on' : ''}`}
+              aria-pressed={p3dOn}
+              aria-label={t('board_pieces3d')}
+              title={t('board_pieces3d')}
+              onClick={togglePieces3D}
+            >
+              3D
+            </button>
+            <button type="button" className="btn btn-icon" onClick={() => zoomBy(1.25)} aria-label={t('board_zoomIn')}>
+              <GameIcon name="plus" size={18} />
+            </button>
+            <button type="button" className="btn btn-icon" onClick={() => zoomBy(0.8)} aria-label={t('board_zoomOut')}>
+              <GameIcon name="minus" size={18} />
+            </button>
+            <button
+              type="button"
+              className="btn btn-icon"
+              onClick={() => {
+                stopAnim();
+                savedTf.current = null;
+                setTf({ s: 1, tx: 0, ty: 0 });
+              }}
+              aria-label={t('board_reset')}
+            >
+              <GameIcon name="fit" size={18} />
+            </button>
           </div>
-        )}
-        <div className="board-zoom">
-          {controls}
-          <button
-            type="button"
-            className={`btn btn-icon board-3d-toggle${p3dOn ? ' on' : ''}`}
-            aria-pressed={p3dOn}
-            aria-label={t('board_pieces3d')}
-            title={t('board_pieces3d')}
-            onClick={togglePieces3D}
-          >
-            3D
-          </button>
-          <button type="button" className="btn btn-icon" onClick={() => zoomBy(1.25)} aria-label={t('board_zoomIn')}>
-            <GameIcon name="plus" size={18} />
-          </button>
-          <button type="button" className="btn btn-icon" onClick={() => zoomBy(0.8)} aria-label={t('board_zoomOut')}>
-            <GameIcon name="minus" size={18} />
-          </button>
-          <button
-            type="button"
-            className="btn btn-icon"
-            onClick={() => {
-              stopAnim();
-              savedTf.current = null;
-              setTf({ s: 1, tx: 0, ty: 0 });
-            }}
-            aria-label={t('board_reset')}
-          >
-            <GameIcon name="fit" size={18} />
-          </button>
         </div>
-      </div>
+      </Pieces3DContext.Provider>
     </BoardCtx.Provider>
   );
 }
@@ -886,6 +915,7 @@ function focusCss(owner: string): string {
     `.board-svg.focusing .tl-cog:not([data-owner=${id}])`,
     `.board-svg.focusing .sh-warden:not([data-owner=${id}])`,
     `.board-svg.focusing .sh-caravan:not([data-owner=${id}])`,
+    `.board-svg-base.focusing .board-ground [data-owner]:not([data-owner=${id}])`,
   ].join(',\n') + ' { opacity: 0.18; }';
 }
 

@@ -1,0 +1,14 @@
+# Rampart (Strongholds): a crenellated wall the game sets in front of its city (use3D `at`,
+# strongholds/BoardExtras).
+# One prism: a symmetric profile with four merlons, extruded through the wall's thickness.
+L = 0.62
+T = 0.075
+H = 0.12
+M = 0.065
+m = L / 7
+b = 0.014
+rampart = extrude2d([(-L/2, 0), (L/2, 0), (L/2, H + M), (L/2 - m, H + M), (L/2 - m, H), (L/2 - 2*m, H), (L/2 - 2*m, H + M), (m/2, H + M), (m/2, H), (-m/2, H), (-m/2, H + M), (-L/2 + 2*m, H + M), (-L/2 + 2*m, H), (-L/2 + m, H), (-L/2 + m, H + M), (-L/2, H + M)], -T/2, T/2)
+  | bevel(vertical, b, segs=3) | bevel(top_rim, b, segs=3) | bevel(bottom_rim, b, segs=3)
+  | rot(90, 0, 0)
+  | smooth(angle=40)
+  | mat("stone", color=(0.33, 0.33, 0.32), roughness=0.75)

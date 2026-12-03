@@ -1,46 +1,50 @@
-// 3D board pieces (PO 2026-12-03): the board itself stays the 2D SVG; only the pieces standing on
-// it (roads, settlements, cities) are real 3D models. The models are made with Forma
-// (tools/forma: .forma scripts -> public/assets/models/*.glb) and drawn by three.js in ONE
-// transparent WebGL canvas that Board places between the SVG tiles and the SVG highlights /
-// click targets, so rings and hints stay on top and every click still reaches the SVG.
+// 3D board pieces (PO 2026-12-03): the board itself stays the 2D SVG; every piece standing on it
+// is a real 3D model. The models are made with Forma (tools/forma: .forma scripts ->
+// public/assets/models/*.glb) and drawn by three.js in ONE transparent WebGL canvas that Board
+// places between the SVG tiles and the SVG highlights / click targets, so rings, badges and hints
+// stay on top and every click still reaches the SVG.
 //
-// View: like the 2D sprites they replace (art2d/piece/*.webp), every building is seen from the
-// same true orthographic 3/4 view (no shear: the models keep their exact, symmetric shape), drawn
-// with its footprint centre on the 2D anchor point. A road is the 2D road bar made solid: seen
-// from the front and above, then turned in the screen plane to lie exactly along its board edge.
+// What to draw comes from the pieces themselves: each 2D piece component registers its 3D
+// stand-in (model, ground point, owner...) with use3D (registry.tsx) and hides its 2D drawing
+// once this layer reports 'ready'.
+//
+// View: like the 2D sprites they replace (art2d/piece/*.webp), standing pieces are seen from one
+// true orthographic 3/4 view (no shear: the models keep their exact, symmetric shape), drawn with
+// their footprint centre on the ground point. Flat pieces (roads, cogs) lie along their board edge:
+// seen from the front and above, then turned in the screen plane to the edge's angle.
 // The camera works in canvas pixels; each frame every piece is re-anchored from the board <g>'s
 // screen matrix (pan, zoom and fit of the SVG), so the 3D pieces follow the 2D board exactly.
 //
-// Display only: placements come from the engine's Pieces; nothing here decides legality.
+// Display only: nothing here decides legality.
 import { useEffect, useRef, type RefObject } from 'react';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
-import type { EdgeId, Graph, Pieces, VertexId } from '@hexgame/engine';
-import { edgeGeom, SIZE, vertexPos } from '../geom';
+import { SIZE } from '../geom';
 import { PLAYER_HEX, seatIndex } from '../../ui/colors';
+import type { ModelName, Pieces3DStore, Registered } from './registry';
 
 const deg = Math.PI / 180;
-/** Buildings: camera height above the horizon and turn of the model (shows its front and +X end). */
+/** Standing pieces: camera height above the horizon and turn of the model (shows its front and +X end). */
 const ELEV = 30 * deg;
 const YAW = -35 * deg;
-/** Roads: seen more from above, like the flat 2D bar, with a sliver of their side. */
-const ROAD_ELEV = 62 * deg;
+/** Flat pieces (roads, cogs): seen more from above, like the flat 2D bar, with a sliver of their side. */
+const FLAT_ELEV = 62 * deg;
 /** Ink outline (as the 2D art), in model units; parts thinner than OUTLINE_MIN get none. */
 const OUTLINE = 0.011;
 const OUTLINE_MIN = 0.035;
 const INK = 0x3b2f2f;
 /** Drop-in animation of a newly placed piece. */
 const DROP_MS = 320;
-/** View depth: buildings always in front of roads (as the 2D layer draws them), lower = nearer. */
-const BUILDING_Z = 200_000;
+/** View depth: standing pieces always in front of flat ones (as the 2D layers draw them), lower = nearer. */
+const STAND_Z = 200_000;
 const Z_PER_PX = 10;
+/** Opacity of a hover preview, and of the pieces of everyone but the seat in focus. */
+const GHOST_OPACITY = 0.55;
+const FADED_OPACITY = 0.18;
+/** Loaded with the layer: what every game has on the board. The others load when first needed. */
+const BASE_MODELS: ModelName[] = ['road', 'settlement', 'city', 'blocker'];
 
-const MODELS = ['road', 'settlement', 'city'] as const;
-type ModelName = (typeof MODELS)[number];
 type PieceMaterial = THREE.MeshStandardMaterial | THREE.MeshBasicMaterial;
-
-/** Model scale on the board (model units are hex radii): the 2D sprites' size. */
-const SCALE: Record<ModelName, number> = { road: 1, settlement: 1, city: 1 };
 
 interface Template {
   root: THREE.Object3D;
@@ -48,13 +52,12 @@ interface Template {
   w: number;
   d: number;
 }
-type Templates = Record<ModelName, Template>;
 
 export type Pieces3DStatus = 'ready' | 'failed';
 
 export interface Pieces3DProps {
-  pieces: Pieces;
-  graph: Graph;
+  /** The pieces to draw (registered by the 2D piece components). */
+  store: Pieces3DStore;
   /** The board's transformed <g>: its screen matrix maps board units to client pixels. */
   boardG: RefObject<SVGGElement>;
   /** Changes whenever the board view moves (pan / zoom): triggers a redraw. */
@@ -62,32 +65,31 @@ export interface Pieces3DProps {
   /** Fade every piece that does not belong to this player (hovering a seat). */
   focusOwner?: string | null;
   onStatus: (s: Pieces3DStatus) => void;
+  /** The canvas class: "board-3d" (the pieces, under the highlights) or "board-3d-ghost" (hover previews, over them). */
+  className?: string;
 }
 
-// ---- Models: loaded once, shared by every board ---------------------------------------------------
+// ---- Models: loaded once each, shared by every board ------------------------------------------------
 
-let modelsPromise: Promise<Templates> | null = null;
+const models = new Map<ModelName, Promise<Template>>();
 
-function loadModels(): Promise<Templates> {
-  if (!modelsPromise) {
-    const loader = new GLTFLoader();
-    modelsPromise = Promise.all(MODELS.map((n) => loader.loadAsync(`/assets/models/${n}.glb`))).then((gltfs) => {
-      const out = {} as Templates;
-      MODELS.forEach((n, i) => {
-        const root = addOutlines(gltfs[i]!.scene);
-        const size = new THREE.Box3().setFromObject(root).getSize(new THREE.Vector3());
-        out[n] = { root, w: size.x, d: size.z };
-      });
-      return out;
+function loadModel(name: ModelName): Promise<Template> {
+  let p = models.get(name);
+  if (!p) {
+    p = new GLTFLoader().loadAsync(`/assets/models/${name}.glb`).then((gltf) => {
+      const root = addOutlines(gltf.scene);
+      const size = new THREE.Box3().setFromObject(root).getSize(new THREE.Vector3());
+      return { root, w: size.x, d: size.z };
     });
-    modelsPromise.catch(() => (modelsPromise = null));
+    p.catch(() => models.delete(name));
+    models.set(name, p);
   }
-  return modelsPromise;
+  return p;
 }
 
 /**
  * Ink outline: each part gets a back-face hull, scaled about its own box centre so the rim is
- * about OUTLINE thick on every side (the parts are box-like prisms).
+ * about OUTLINE thick on every side.
  */
 function addOutlines(root: THREE.Object3D): THREE.Object3D {
   const ink = new THREE.MeshBasicMaterial({ color: INK, side: THREE.BackSide, name: '__outline' });
@@ -124,18 +126,13 @@ function shadowTexture(): THREE.Texture {
   return t;
 }
 
-/** The model of a building kind; ruins (Highlands) and unknown kinds stay 2D. */
-function buildingModel(kind: string): ModelName | null {
-  return kind === 'settlement' || kind === 'city' ? kind : null;
-}
-
 const reducedMotion = () => typeof window !== 'undefined' && !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 
-/** Fixed orientation of a building in view space: turned by YAW, then tilted towards the viewer. */
-const BUILDING_Q = new THREE.Quaternion()
+/** Fixed orientation of a standing piece in view space: turned by YAW, then tilted towards the viewer. */
+const STAND_Q = new THREE.Quaternion()
   .setFromAxisAngle(new THREE.Vector3(1, 0, 0), ELEV)
   .multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), YAW));
-const ROAD_TILT_Q = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), ROAD_ELEV);
+const FLAT_TILT_Q = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), FLAT_ELEV);
 const Z_AXIS = new THREE.Vector3(0, 0, 1);
 
 // ---- One renderer per canvas (StrictMode mounts effects twice on the same canvas) ----------------
@@ -154,14 +151,15 @@ function rendererFor(canvas: HTMLCanvasElement): THREE.WebGLRenderer {
 
 interface Placed {
   obj: THREE.Object3D;
-  /** owner|model: a change (settlement -> city, new owner) replaces the object. */
+  /** The registered piece as JSON: any change (settlement -> city, new owner) replaces the object. */
   sig: string;
-  model: ModelName;
-  /** Anchor on the board (board units) and, for roads, the edge's angle (degrees, y down). */
-  x: number;
-  y: number;
-  angle: number;
+  item: Registered;
   born: number;
+}
+
+interface Events {
+  ready: () => void;
+  failed: () => void;
 }
 
 class PieceScene {
@@ -170,18 +168,26 @@ class PieceScene {
   /** Canvas pixels: x right, y up (so a client y maps to -y), the viewer on +z. */
   private readonly camera = new THREE.OrthographicCamera(0, 1, 0, -1, -1e7, 1e7);
   private readonly placed = new Map<string, Placed>();
+  /** When each registered piece (as it is now) first showed up: its drop-in starts then. */
+  private readonly seen = new Map<string, { sig: string; t: number }>();
   private readonly mats = new Map<string, PieceMaterial>();
+  private readonly templates = new Map<ModelName, Template>();
+  private readonly loading = new Set<ModelName>();
   private readonly shadowTex = shadowTexture();
   private readonly shadowGeo = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
-  private templates: Templates | null = null;
   private focus: string | null = null;
+  private ready = false;
   private frame = 0;
   private disposed = false;
   private readonly q = new THREE.Quaternion();
+  private readonly v = new THREE.Vector3();
+  private readonly hsl = { h: 0, s: 0, l: 0 };
 
   constructor(
     private readonly canvas: HTMLCanvasElement,
     private readonly boardG: RefObject<SVGGElement>,
+    private readonly store: Pieces3DStore,
+    private readonly on: Events,
   ) {
     this.renderer = rendererFor(canvas);
     // Light fixed on screen, from the upper left and in front, like the painted sprites.
@@ -190,10 +196,7 @@ class PieceScene {
     sun.position.set(-0.55, 0.8, 0.7);
     this.scene.add(sun);
     this.resize();
-  }
-
-  setTemplates(t: Templates): void {
-    this.templates = t;
+    for (const m of BASE_MODELS) this.request(m);
   }
 
   resize(): void {
@@ -208,92 +211,135 @@ class PieceScene {
     this.invalidate();
   }
 
-  /** One owner's copy of a material (seat colour on "player"), shared by their pieces. */
-  private material(owner: string, src: THREE.Material): PieceMaterial {
-    const key = `${owner}|${src.name}`;
+  private request(model: ModelName): void {
+    if (this.templates.has(model) || this.loading.has(model)) return;
+    this.loading.add(model);
+    loadModel(model).then(
+      (t) => {
+        if (this.disposed) return;
+        this.loading.delete(model);
+        this.templates.set(model, t);
+        this.sync();
+      },
+      () => !this.disposed && this.on.failed(),
+    );
+  }
+
+  /**
+   * One copy of a source material per owner and tone ("" / ruin / ghost): the seat colour on
+   * "player", shared by all that owner's pieces. Key: owner|tone|name.
+   */
+  private material(owner: string, tone: string, src: THREE.Material): PieceMaterial {
+    const key = `${owner}|${tone}|${src.name}`;
     let m = this.mats.get(key);
     if (!m) {
       m = (src as PieceMaterial).clone();
       if (src.name === 'player') m.color.set(PLAYER_HEX[`p${seatIndex(owner)}`] ?? '#6b5b4e');
       if (m instanceof THREE.MeshStandardMaterial) m.metalness = 0;
-      this.fade(owner, m);
+      // Highlands ruin: as the 2D piece's filter, saturate(0.35) brightness(0.8).
+      if (tone === 'ruin' && src.name !== '__outline') {
+        m.color.getHSL(this.hsl);
+        m.color.setHSL(this.hsl.h, this.hsl.s * 0.35, this.hsl.l * 0.8);
+      }
+      this.fade(key, m);
       this.mats.set(key, m);
     }
     return m;
   }
 
-  private shadowMaterial(owner: string): PieceMaterial {
-    const key = `${owner}|__shadow`;
+  private shadowMaterial(owner: string, tone: string): PieceMaterial {
+    const key = `${owner}|${tone}|__shadow`;
     let m = this.mats.get(key);
     if (!m) {
       m = new THREE.MeshBasicMaterial({ map: this.shadowTex, transparent: true, depthWrite: false, name: '__shadow' });
-      this.fade(owner, m);
+      this.fade(key, m);
       this.mats.set(key, m);
     }
     return m;
   }
 
-  private fade(owner: string, m: PieceMaterial): void {
-    const faded = this.focus !== null && owner !== this.focus;
-    const transparent = m.name === '__shadow' || faded;
+  private fade(key: string, m: PieceMaterial): void {
+    const [owner, tone] = key.split('|');
+    const faded = this.focus !== null && !!owner && owner !== this.focus;
+    const opacity = (tone === 'ghost' ? GHOST_OPACITY : 1) * (faded ? FADED_OPACITY : 1);
+    const transparent = m.name === '__shadow' || opacity < 1;
     if (m.transparent !== transparent) m.needsUpdate = true;
     m.transparent = transparent;
-    m.opacity = faded ? 0.18 : 1;
+    m.opacity = opacity;
     m.depthWrite = !transparent;
   }
 
   setFocus(owner: string | null): void {
     this.focus = owner;
-    for (const [key, m] of this.mats) this.fade(key.slice(0, key.indexOf('|')), m);
+    for (const [key, m] of this.mats) this.fade(key, m);
     this.invalidate();
   }
 
-  private make(model: ModelName, owner: string): THREE.Object3D {
-    const t = this.templates![model];
+  private make(t: Template, it: Registered): THREE.Object3D {
+    const owner = it.owner ?? '';
+    const tone = it.ghost ? 'ghost' : it.ruin ? 'ruin' : '';
     const holder = new THREE.Group();
     const obj = t.root.clone(true);
+    // Variants: parts named only_<tag> belong to one tag (warden rank, warship).
+    const drop: THREE.Object3D[] = [];
+    obj.traverse((o) => o.name.startsWith('only_') && o.name.slice(5) !== it.tag && drop.push(o));
+    for (const o of drop) o.removeFromParent();
     obj.traverse((o) => {
       const mesh = o as THREE.Mesh;
-      if (mesh.isMesh) mesh.material = this.material(owner, mesh.material as THREE.Material);
+      if (mesh.isMesh) mesh.material = this.material(owner, tone, mesh.material as THREE.Material);
     });
-    // Contact shadow on the piece's own ground, a little larger than its footprint.
-    const shadow = new THREE.Mesh(this.shadowGeo, this.shadowMaterial(owner));
-    shadow.scale.set(t.w * 1.45, 1, t.d * 1.9);
-    shadow.position.set(0.012, 0.001, -0.01);
-    shadow.renderOrder = -1;
-    holder.add(shadow, obj);
+    if (it.shadow !== false) {
+      // Contact shadow on the piece's own ground, a little larger than its footprint.
+      const shadow = new THREE.Mesh(this.shadowGeo, this.shadowMaterial(owner, tone));
+      shadow.scale.set(t.w * 1.45, 1, t.d * 1.9);
+      shadow.position.set(0.012, 0.001, -0.01);
+      shadow.renderOrder = -1;
+      holder.add(shadow);
+    }
+    holder.add(obj);
     return holder;
   }
 
-  /** Bring the 3D pieces in line with the engine's pieces (new ones drop in when `animate`). */
-  sync(pieces: Pieces, graph: Graph, animate: boolean): void {
-    if (!this.templates) return;
-    const now = animate && !reducedMotion() ? performance.now() : -Infinity;
-    const want = new Map<string, Omit<Placed, 'obj' | 'born'> & { owner: string }>();
-    for (const [e, owner] of Object.entries(pieces.roads)) {
-      const g = edgeGeom(graph, e as EdgeId);
-      // Same bar whichever way the edge was listed: keep the angle in (-90, 90].
-      const angle = g.angle > 90 ? g.angle - 180 : g.angle <= -90 ? g.angle + 180 : g.angle;
-      want.set(`r:${e}`, { sig: `${owner}|road`, model: 'road', owner, x: g.mid.x, y: g.mid.y, angle });
-    }
-    for (const [v, b] of Object.entries(pieces.buildings)) {
-      const model = buildingModel(b.kind);
-      if (!model) continue;
-      const p = vertexPos(v as VertexId);
-      want.set(`b:${v}`, { sig: `${b.owner}|${model}`, model, owner: b.owner, x: p.x, y: p.y, angle: 0 });
-    }
-    for (const [key, pl] of this.placed)
-      if (want.get(key)?.sig !== pl.sig) {
+  /** Bring the scene in line with the registered pieces (new ones drop in once the layer shows). */
+  sync(): void {
+    if (this.disposed) return;
+    const items = this.store.items;
+    const now = performance.now();
+    for (const [key, pl] of this.placed) {
+      const it = items.get(key);
+      if (!it || JSON.stringify(it) !== pl.sig) {
         this.scene.remove(pl.obj);
         this.placed.delete(key);
       }
-    for (const [key, w] of want) {
-      if (this.placed.has(key)) continue;
-      const obj = this.make(w.model, w.owner);
-      this.scene.add(obj);
-      this.placed.set(key, { obj, sig: w.sig, model: w.model, x: w.x, y: w.y, angle: w.angle, born: now });
     }
-    this.canvas.dataset.pieces = String(this.placed.size);
+    for (const key of this.seen.keys()) if (!items.has(key)) this.seen.delete(key);
+    let waiting = false;
+    let count = 0;
+    for (const [key, it] of items) {
+      const sig = JSON.stringify(it);
+      let s = this.seen.get(key);
+      if (!s || s.sig !== sig) {
+        s = { sig, t: this.ready && !it.ghost && !reducedMotion() ? now : -Infinity };
+        this.seen.set(key, s);
+      }
+      if (!it.ghost) count++;
+      if (this.placed.has(key)) continue;
+      const t = this.templates.get(it.model);
+      if (!t) {
+        this.request(it.model);
+        waiting = true;
+        continue;
+      }
+      const obj = this.make(t, it);
+      this.scene.add(obj);
+      this.placed.set(key, { obj, sig, item: it, born: s.t });
+    }
+    this.canvas.dataset.pieces = String(count);
+    // Show once everything registered so far can be drawn (the 2D twins hide then).
+    if (!waiting && !this.ready) {
+      this.ready = true;
+      this.on.ready();
+    }
     this.invalidate();
   }
 
@@ -314,8 +360,9 @@ class PieceScene {
     const k = m.a; // client px per board unit (the board is only ever scaled and moved)
     let moving = false;
     for (const pl of this.placed.values()) {
-      const px = k * pl.x + m.e - r.left;
-      const py = m.d * pl.y + m.f - r.top;
+      const it = pl.item;
+      const px = k * it.x + m.e - r.left;
+      const py = m.d * it.y + m.f - r.top;
       const t = (now - pl.born) / DROP_MS;
       let lift = 0;
       if (t < 1) {
@@ -325,10 +372,15 @@ class PieceScene {
         moving = true;
       }
       const o = pl.obj;
-      o.position.set(px, -py + lift, (pl.model === 'road' ? 0 : BUILDING_Z) + py * Z_PER_PX);
-      o.scale.setScalar(SIZE * SCALE[pl.model] * k);
-      if (pl.model === 'road') o.quaternion.copy(this.q.setFromAxisAngle(Z_AXIS, -pl.angle * deg)).multiply(ROAD_TILT_Q);
-      else o.quaternion.copy(BUILDING_Q);
+      const scale = SIZE * k;
+      if (it.flat) o.quaternion.copy(this.q.setFromAxisAngle(Z_AXIS, -(it.angle ?? 0) * deg)).multiply(FLAT_TILT_Q);
+      else o.quaternion.copy(STAND_Q);
+      o.scale.setScalar(scale);
+      o.position.set(px, -py + lift, (it.flat ? 0 : STAND_Z) + py * Z_PER_PX);
+      if (it.at) {
+        // Model units (Z up, -Y to the viewer) -> three.js model space (Y up, +Z to the viewer).
+        o.position.add(this.v.set(it.at[0], it.at[2], -it.at[1]).applyQuaternion(o.quaternion).multiplyScalar(scale));
+      }
     }
     this.renderer.render(this.scene, this.camera);
     return moving;
@@ -357,36 +409,34 @@ class PieceScene {
   }
 }
 
-export default function Pieces3D({ pieces, graph, boardG, view, focusOwner, onStatus }: Pieces3DProps) {
+export default function Pieces3D({ store, boardG, view, focusOwner, onStatus, className = 'board-3d' }: Pieces3DProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const sceneRef = useRef<PieceScene | null>(null);
-  const latest = useRef({ pieces, graph, focusOwner, onStatus });
-  latest.current = { pieces, graph, focusOwner, onStatus };
+  const latest = useRef({ focusOwner, onStatus });
+  latest.current = { focusOwner, onStatus };
 
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
     let s: PieceScene;
+    let alive = true;
+    const events: Events = {
+      ready: () => alive && latest.current.onStatus('ready'),
+      failed: () => alive && latest.current.onStatus('failed'),
+    };
     try {
-      s = new PieceScene(canvas, boardG);
+      s = new PieceScene(canvas, boardG, store, events);
     } catch {
       latest.current.onStatus('failed');
       return;
     }
     sceneRef.current = s;
-    let alive = true;
-    loadModels()
-      .then((t) => {
-        if (!alive) return;
-        s.setTemplates(t);
-        s.setFocus(latest.current.focusOwner ?? null);
-        s.sync(latest.current.pieces, latest.current.graph, false);
-        latest.current.onStatus('ready');
-      })
-      .catch(() => alive && latest.current.onStatus('failed'));
+    s.setFocus(latest.current.focusOwner ?? null);
+    const unsubscribe = store.subscribe(() => s.sync());
+    s.sync();
     const lost = (e: Event) => {
       e.preventDefault();
-      latest.current.onStatus('failed');
+      events.failed();
     };
     canvas.addEventListener('webglcontextlost', lost);
     const ro = new ResizeObserver(() => s.resize());
@@ -395,16 +445,13 @@ export default function Pieces3D({ pieces, graph, boardG, view, focusOwner, onSt
     if (svg) ro.observe(svg);
     return () => {
       alive = false;
+      unsubscribe();
       ro.disconnect();
       canvas.removeEventListener('webglcontextlost', lost);
       s.dispose();
       sceneRef.current = null;
     };
-  }, [boardG]);
-
-  useEffect(() => {
-    sceneRef.current?.sync(pieces, graph, true);
-  }, [pieces, graph]);
+  }, [boardG, store]);
 
   useEffect(() => {
     sceneRef.current?.invalidate();
@@ -414,5 +461,5 @@ export default function Pieces3D({ pieces, graph, boardG, view, focusOwner, onSt
     sceneRef.current?.setFocus(focusOwner ?? null);
   }, [focusOwner]);
 
-  return <canvas ref={canvasRef} className="board-3d" aria-hidden="true" />;
+  return <canvas ref={canvasRef} className={className} aria-hidden="true" />;
 }

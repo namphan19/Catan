@@ -550,8 +550,10 @@ button {
 }
 
 /* 3D pieces (board/pieces3d): one transparent WebGL canvas over the whole board area, between
-   the two SVG layers. Clicks go through to the SVG targets above it. */
-.board-3d {
+   the two SVG layers. Clicks go through to the SVG targets above it. Hover previews have their own
+   canvas over the top SVG (.board-3d-ghost), like the 2D preview drawn over the highlights. */
+.board-3d,
+.board-3d-ghost {
   position: absolute;
   inset: 0;
   width: 100%;
@@ -560,9 +562,14 @@ button {
   pointer-events: none;
 }
 
-/* The 2D twins of the 3D pieces stay in the DOM (owner, tooltip, tests), just invisible. */
-.board-svg .pieces.pieces-3d > .in-3d {
+/* The 2D twins of the 3D pieces stay in the DOM (owner, tooltip, tests), just invisible (and
+   without their drop-shadow / tint filters, which would still cost paint time). */
+.board-svg .in-3d {
   opacity: 0 !important;
+}
+.board-svg .in-3d,
+.board-svg .in-3d * {
+  filter: none !important;
 }
 
 .board-3d-toggle {
