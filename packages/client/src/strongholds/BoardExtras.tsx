@@ -1,9 +1,12 @@
 // Strongholds pieces drawn on top of the 2D board (inside the board's own coordinate system):
-// wardens, ramparts, capitals, the caravan and toppled cities. Painted Tripo sprites when
-// loaded (art2d/piece/*.webp, player-tinted like the base pieces), simple vector shapes otherwise.
-import type { Pieces, StrongholdsView } from '@hexgame/engine';
+// wardens, ramparts, capitals, the caravan and toppled cities. 3D models when the 3D pieces show
+// (board/pieces3d: each piece registers its model with use3D and its 2D drawing turns invisible;
+// rank badges and markers stay 2D on top), else painted Tripo sprites when loaded
+// (art2d/piece/*.webp, player-tinted like the base pieces), simple vector shapes otherwise.
+import type { Pieces, StrongholdsView, VertexId } from '@hexgame/engine';
 import { SIZE, hexCenter, vertexPos } from '../board/geom';
 import { Sprite, useSprite } from '../board/Piece';
+import { Ground, use3D } from '../board/pieces3d/registry';
 import { useI18n } from '../i18n';
 import { useName } from '../shell/names';
 import { playerColor } from '../ui/colors';
@@ -39,6 +42,8 @@ function Warden({ v, owner, level, active }: { v: string; owner: string; level: 
   const rank = Math.min(Math.max(level, 1), 3);
   const body = useSprite(`warden-${rank}`);
   const tint = useSprite(`warden-${rank}-tint`);
+  // 3D: one helm model, rank 2 / 3 add a gold band / crown (parts only_r2 / only_r3).
+  const in3d = use3D({ model: 'warden', x: p.x, y: p.y, owner, tag: rank > 1 ? `r${rank}` : undefined });
   if (body && tint) {
     // One painted helm per rank (plain steel, gold trim, gold crown); all three share one canvas
     // with the wooden base at the bottom, so the base sits on the intersection for every rank.
@@ -49,23 +54,30 @@ function Warden({ v, owner, level, active }: { v: string; owner: string; level: 
     const w = (h * 216) / 332;
     const top = -h * 0.88;
     return (
-      <g className={`sh-warden${active ? ' active' : ' inactive'}`} transform={`translate(${p.x} ${p.y})`} data-owner={owner} data-level={level}>
-        <ellipse
-          rx={w * 0.5}
-          ry={w * 0.2}
-          cy={h * 0.04}
-          fill={active ? 'rgba(201, 162, 39, 0.35)' : 'rgba(243, 233, 210, 0.75)'}
-          stroke={active ? 'var(--gold)' : INK}
-          strokeWidth={active ? 3 : 1.4}
-          strokeDasharray={active ? undefined : '3 2'}
-        />
-        <g transform="scale(-1 1)">
-          <g style={SHADOW}>
-            <Sprite name={`warden-${rank}`} x={-w / 2} y={top} width={w} height={h} />
+      <g className={`sh-warden${active ? ' active' : ' inactive'}`} data-owner={owner} data-level={level}>
+        <Ground>
+          <ellipse
+            className="sh-warden-ring"
+            data-owner={owner}
+            cx={p.x}
+            cy={p.y + h * 0.04}
+            rx={w * 0.5}
+            ry={w * 0.2}
+            fill={active ? 'rgba(201, 162, 39, 0.35)' : 'rgba(243, 233, 210, 0.75)'}
+            stroke={active ? 'var(--gold)' : INK}
+            strokeWidth={active ? 3 : 1.4}
+            strokeDasharray={active ? undefined : '3 2'}
+          />
+        </Ground>
+        <g transform={`translate(${p.x} ${p.y})`}>
+          <g transform="scale(-1 1)" className={in3d ? 'in-3d' : undefined}>
+            <g style={SHADOW}>
+              <Sprite name={`warden-${rank}`} x={-w / 2} y={top} width={w} height={h} />
+            </g>
+            <Sprite name={`warden-${rank}-tint`} x={-w / 2} y={top} width={w} height={h} owner={owner} />
           </g>
-          <Sprite name={`warden-${rank}-tint`} x={-w / 2} y={top} width={w} height={h} owner={owner} />
+          <RankBadge x={w * 0.42} y={h * 0.02} level={level} size={0.085} />
         </g>
-        <RankBadge x={w * 0.42} y={h * 0.02} level={level} size={0.085} />
         <title>{label}</title>
       </g>
     );
@@ -73,20 +85,22 @@ function Warden({ v, owner, level, active }: { v: string; owner: string; level: 
   return (
     <g className={`sh-warden${active ? ' active' : ' inactive'}`} transform={`translate(${p.x} ${p.y})`} data-owner={owner} data-level={level}>
       {active && <circle r={s * 1.55} cy={s * 0.1} fill="none" stroke="var(--gold)" strokeWidth={3} />}
-      <path d={shield} fill={active ? color : PARCHMENT} stroke={INK} strokeWidth={2} />
-      {!active && <path d={shield} fill={color} opacity={0.35} stroke="none" />}
-      {Array.from({ length: level }, (_, i) => (
-        <line
-          key={i}
-          x1={-s * 0.55}
-          x2={s * 0.55}
-          y1={-s * 0.55 + i * s * 0.42}
-          y2={-s * 0.55 + i * s * 0.42}
-          stroke={INK}
-          strokeWidth={3}
-          strokeLinecap="round"
-        />
-      ))}
+      <g className={in3d ? 'in-3d' : undefined}>
+        <path d={shield} fill={active ? color : PARCHMENT} stroke={INK} strokeWidth={2} />
+        {!active && <path d={shield} fill={color} opacity={0.35} stroke="none" />}
+        {Array.from({ length: level }, (_, i) => (
+          <line
+            key={i}
+            x1={-s * 0.55}
+            x2={s * 0.55}
+            y1={-s * 0.55 + i * s * 0.42}
+            y2={-s * 0.55 + i * s * 0.42}
+            stroke={INK}
+            strokeWidth={3}
+            strokeLinecap="round"
+          />
+        ))}
+      </g>
       <title>{label}</title>
     </g>
   );
@@ -100,16 +114,18 @@ function Rampart({ v }: { v: string }) {
   const h = SIZE * 0.16;
   const y = SIZE * 0.3;
   const merlon = w / 7;
+  // 3D: the wall stands just in front of the city model at the same corner.
+  const in3d = use3D({ model: 'rampart', x: p.x, y: p.y, at: [0, -0.23, 0] });
   if (useSprite('rampart')) {
     return (
-      <g className="sh-rampart" transform={`translate(${p.x} ${p.y})`} style={SHADOW}>
+      <g className={in3d ? 'sh-rampart in-3d' : 'sh-rampart'} transform={`translate(${p.x} ${p.y})`} style={SHADOW}>
         <Sprite name="rampart" x={-w * 0.6} y={y - h * 2.3} width={w * 1.2} height={h * 3.7} align="xMidYMax" />
         <title>{t('sh_rampart')}</title>
       </g>
     );
   }
   return (
-    <g className="sh-rampart" transform={`translate(${p.x} ${p.y})`}>
+    <g className={in3d ? 'sh-rampart in-3d' : 'sh-rampart'} transform={`translate(${p.x} ${p.y})`}>
       <rect x={-w / 2} y={y} width={w} height={h} fill="#8A8D91" stroke={INK} strokeWidth={2} />
       {[0, 2, 4, 6].map((i) => (
         <rect key={i} x={-w / 2 + i * merlon} y={y - h * 0.6} width={merlon} height={h * 0.6} fill="#8A8D91" stroke={INK} strokeWidth={2} />
@@ -130,12 +146,15 @@ function star(r: number): string {
 }
 
 /** Gold star above the city that carries a track's capital. */
-function Capital({ v, track }: { v: string; track: string }) {
+function Capital({ v, track, onCity }: { v: string; track: string; onCity: boolean }) {
   const { t } = useI18n();
   const p = vertexPos(v);
   const painted = useSprite('capital');
+  // 3D: the gold pawn stands on the ridge of the city's tall block (city.forma: x -0.15, ridge
+  // 0.47 high), or on a settlement's ridge (0.375).
+  const in3d = use3D({ model: 'capital', x: p.x, y: p.y, at: onCity ? [-0.15, 0, 0.46] : [0, 0, 0.365], shadow: false });
   return (
-    <g className="sh-capital" transform={`translate(${p.x} ${p.y - SIZE * 0.62})`} data-track={track}>
+    <g className={in3d ? 'sh-capital in-3d' : 'sh-capital'} transform={`translate(${p.x} ${p.y - SIZE * 0.62})`} data-track={track}>
       {painted ? (
         <g style={SHADOW}>
           <Sprite name="capital" x={-SIZE * 0.3} y={-SIZE * 0.42} width={SIZE * 0.6} height={SIZE * 0.6} />
@@ -151,10 +170,12 @@ function Capital({ v, track }: { v: string; track: string }) {
 function Toppled({ v }: { v: string }) {
   const { t } = useI18n();
   const p = vertexPos(v);
+  // 3D: the rubble's ground point is where the painted blocks stand (the "!" marker stays 2D).
+  const in3d = use3D({ model: 'toppled', x: p.x + SIZE * 0.29, y: p.y - SIZE * 0.14 });
   return (
     <g className="sh-toppled" transform={`translate(${p.x + SIZE * 0.34} ${p.y - SIZE * 0.3})`}>
       {useSprite('toppled') && (
-        <g style={SHADOW}>
+        <g style={SHADOW} className={in3d ? 'in-3d' : undefined}>
           <Sprite name="toppled" x={-SIZE * 0.3} y={-SIZE * 0.22} width={SIZE * 0.5} height={SIZE * 0.5} />
         </g>
       )}
@@ -174,17 +195,18 @@ function Caravan({ hex, owner }: { hex: string; owner: string }) {
   const c = hexCenter(hex);
   const w = SIZE * 0.4;
   const h = SIZE * 0.2;
+  const in3d = use3D({ model: 'caravan', x: c.x - SIZE * 0.42, y: c.y + SIZE * 0.47, owner });
   if (useSprite('caravan')) {
     const ps = SIZE * 0.62;
     return (
-      <g className="sh-caravan" transform={`translate(${c.x - SIZE * 0.42} ${c.y + SIZE * 0.36})`} data-owner={owner} style={SHADOW}>
+      <g className={in3d ? 'sh-caravan in-3d' : 'sh-caravan'} transform={`translate(${c.x - SIZE * 0.42} ${c.y + SIZE * 0.36})`} data-owner={owner} style={SHADOW}>
         <Sprite name="caravan" x={-ps / 2} y={-ps / 2} width={ps} height={ps} owner={owner} />
         <title>{`${t('sh_caravan')} · ${name(owner)}`}</title>
       </g>
     );
   }
   return (
-    <g className="sh-caravan" transform={`translate(${c.x - SIZE * 0.42} ${c.y + SIZE * 0.42})`} data-owner={owner}>
+    <g className={in3d ? 'sh-caravan in-3d' : 'sh-caravan'} transform={`translate(${c.x - SIZE * 0.42} ${c.y + SIZE * 0.42})`} data-owner={owner}>
       <path d={`M ${-w / 2} 0 Q 0 ${-h * 2.2} ${w / 2} 0 Z`} fill={PARCHMENT} stroke={INK} strokeWidth={2} />
       <rect x={-w / 2} y={0} width={w} height={h} fill={playerColor(owner)} stroke={INK} strokeWidth={2} />
       <circle cx={-w * 0.28} cy={h} r={h * 0.42} fill={PARCHMENT} stroke={INK} strokeWidth={2} />
@@ -200,7 +222,9 @@ export function BoardExtras({ pieces, sh }: { pieces: Pieces; sh: StrongholdsVie
       {sh.ramparts.map((v) => (
         <Rampart key={`r${v}`} v={v} />
       ))}
-      {Object.entries(sh.capitals).map(([track, cap]) => (cap ? <Capital key={track} v={cap.v} track={track} /> : null))}
+      {Object.entries(sh.capitals).map(([track, cap]) =>
+        cap ? <Capital key={track} v={cap.v} track={track} onCity={pieces.buildings[cap.v as VertexId]?.kind === 'city'} /> : null,
+      )}
       {sh.toppled.map((v) => (
         <Toppled key={`t${v}`} v={v} />
       ))}

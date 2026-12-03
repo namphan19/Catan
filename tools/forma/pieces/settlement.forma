@@ -1,0 +1,14 @@
+# Settlement: the 2D sprite's house (art2d/piece/settlement.webp) as a solid.
+# One prism: the symmetric gable profile, extruded along X (gables at both X ends), every edge
+# rounded with 3 segments. Square footprint W x W, walls H high, ridge at R.
+# Units: 1.0 = one hex radius (SIZE px on the board). Z up; -Y faces the viewer (south).
+# Material "player" is repainted with the seat colour in the game.
+W = 0.30
+H = 0.24
+R = 0.375
+b = 0.022
+settlement = extrude2d([(-W/2, 0), (W/2, 0), (W/2, H), (0, R), (-W/2, H)], -W/2, W/2)
+  | bevel(vertical, b, segs=3) | bevel(top_rim, b, segs=3) | bevel(bottom_rim, b, segs=3)
+  | rot(90, 0, 0) | rot(0, 0, 90)
+  | smooth(angle=40)
+  | mat("player", color=(0.92, 0.92, 0.92), roughness=0.55)

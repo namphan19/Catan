@@ -4,8 +4,11 @@ Hex board game (base game + "Strongholds" and "Tidelands" (sea) expansions, play
 "Highlands" expansion: three tribes rise and decline), pnpm monorepo: `packages/engine` (rules),
 `packages/server` (rooms, WebSocket), `packages/client` (React, 2D SVG board), `packages/e2e` (Playwright),
 `packages/agent-mcp` (MCP server `boschtan` in `.mcp.json`: an AI agent joins a room as a normal player; see its README).
-The user is the PO. The old agent-team workflow (opencode agents, dashboard, autoheal) and the 3D board
-are retired and kept only in `archive/` (see `archive/README.md`); do not restore them unless asked.
+The user is the PO. The old agent-team workflow (opencode agents, dashboard, autoheal) is retired and kept only in `archive/`
+(see `archive/README.md`); do not restore it unless asked. The old react-three-fiber 3D board (archive/3d) was deleted (PO 2026-12-03).
+3D board (PO 2026-12-03): the 2D SVG board art tilted / turned in perspective by CSS (`board/projection.ts`),
+every piece on it a Forma-built `.glb` model drawn by three.js between the SVG layers; the "3D" button
+switches to the flat 2D board - see `tools/forma/README.md`.
 
 Expansion rules in our own words: `docs/RULES_STRONGHOLDS.md`, `docs/RULES_TIDELANDS.md` (sea scenarios and maps
 in `packages/engine/src/rules/tidelands/scenarios.ts`); art still needed for Tidelands: `docs/ART_TIDELANDS.md`.

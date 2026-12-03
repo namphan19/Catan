@@ -16,6 +16,7 @@ import { playerColor, seatIndex } from '../ui/colors';
 import { PIECE_ART, type Art } from './pieceArt';
 import { art2dUrl, useAssets } from './assets';
 import { GameIcon } from '../ui/GameIcon';
+import { foldAngle, Ground, use3D } from './pieces3d/registry';
 
 // ---- Painted sprites (Tripo art, tools/art/build.py) -------------------------------------
 // Player pieces are painted in neutral grey; a multiply filter tints them with the seat
@@ -118,13 +119,14 @@ function InlineArt({
 export function Road({ edge, player, graph }: { edge: EdgeId; player: PlayerId; graph: Graph }) {
   const color = playerColor(player);
   const { mid, angle, len } = edgeGeom(graph, edge);
+  const in3d = use3D({ model: 'road', flat: true, x: mid.x, y: mid.y, angle: foldAngle(angle), owner: player });
   // A flat top-down bar centred exactly on the grid edge, so it lies in the seam between the
   // two tiles (a perspective sprite stretched along the edge looked skewed and off the edge -
   // PO feedback). Plain shapes to match the simple pieces; ink outline + player colour.
   const rw = len * 0.8;
   const t = SIZE * 0.17;
   return (
-    <g transform={`translate(${mid.x} ${mid.y}) rotate(${angle})`} style={SPRITE_SHADOW}>
+    <g transform={`translate(${mid.x} ${mid.y}) rotate(${angle})`} style={SPRITE_SHADOW} className={in3d ? 'in-3d' : undefined}>
       <g className="piece-body piece-road" style={{ color }} data-owner={player}>
         <rect x={-rw / 2} y={-t / 2} width={rw} height={t} rx={t * 0.32} fill="currentColor" stroke="#3B2F2F" strokeWidth={1.3} />
         <rect x={-rw / 2 + 2} y={-t / 2 + 1.1} width={rw - 4} height={t * 0.26} rx={t * 0.13} fill="#FFFFFF" opacity={0.32} />
@@ -137,18 +139,20 @@ export function Road({ edge, player, graph }: { edge: EdgeId; player: PlayerId; 
 export function Building({ v, kind, player }: { v: VertexId; kind: string; player: PlayerId }) {
   const color = playerColor(player);
   const p = vertexPos(v);
-  // Highlands: a building of a tribe in decline is the faded piece under green vines.
-  if (kind === 'ruin' || kind === 'ruinCity')
+  const ruin = kind === 'ruin' || kind === 'ruinCity';
+  const city = kind === 'city' || kind === 'ruinCity';
+  const in3d = use3D({ model: city ? 'city' : 'settlement', x: p.x, y: p.y, owner: player, ruin });
+  const art = city ? <CityImage v={v} player={player} color={color} p={p} /> : <SettlementImage v={v} player={player} color={color} p={p} />;
+  // Highlands: a building of a tribe in decline is the faded piece under green vines (the vines
+  // stay 2D, over the 3D model).
+  if (ruin)
     return (
       <g className="piece-ruin" data-ruin={v}>
-        <g className="piece-ruin-body">
-          <Building v={v} kind={kind === 'ruinCity' ? 'city' : 'settlement'} player={player} />
-        </g>
+        <g className={in3d ? 'piece-ruin-body in-3d' : 'piece-ruin-body'}>{art}</g>
         <Thicket p={p} />
       </g>
     );
-  if (kind === 'city') return <CityImage v={v} player={player} color={color} p={p} />;
-  return <SettlementImage v={v} player={player} color={color} p={p} />;
+  return in3d ? <g className="in-3d">{art}</g> : art;
 }
 
 /** Green vines over an overgrown building (Highlands). */
@@ -279,33 +283,44 @@ export function Blocker({ hexId }: { hexId: string }) {
   const h = SIZE * 0.85;
   const w = (h * 40) / 56;
   const painted = useSprite('blocker');
+  // Beside the number token (not on it) so the blocked number stays readable, on a pale ground
+  // spot so the dark figure reads on dark terrain too. The 3D figure stands on the spot's centre.
+  const spot = { x: c.x + SIZE * 0.5, y: c.y + SIZE * 0.02 + h * 0.36 };
+  const in3d = use3D({ model: 'blocker', x: spot.x, y: spot.y });
   return (
-    <g className="blocker" transform={`translate(${c.x} ${c.y})`}>
-      {painted ? (
-        // Beside the number token (not on it) so the blocked number stays readable, on a
-        // pale ground spot so the dark figure reads on dark terrain too.
-        <g transform={`translate(${SIZE * 0.5} ${SIZE * 0.02})`}>
-          <ellipse cy={h * 0.36} rx={h * 0.36} ry={h * 0.13} fill="rgba(243, 233, 210, 0.8)" stroke="rgba(59, 47, 47, 0.6)" strokeWidth={1.2} />
-          <g style={SPRITE_SHADOW}>
-            <Sprite name="blocker" x={-h * 0.5} y={-h * 0.62} width={h} height={h} className="piece-body piece-blocker" />
-          </g>
-        </g>
-      ) : art ? (
-        // The blocker is neutral: pinned to the ink colour (it used to render black).
-        <g style={{ color: INK }}>
-          <InlineArt art={art} x={-w / 2} y={-h / 2} width={w} height={h} className="piece-body piece-blocker" />
-        </g>
-      ) : (
-        <>
-          <circle r={SIZE * 0.3} fill={INK} stroke="var(--gold)" strokeWidth={3} />
-          <GameIcon name="skull" size={SIZE * 0.42} x={-SIZE * 0.21} y={-SIZE * 0.21} className="blocker-glyph" />
-        </>
+    <g className="blocker">
+      {(painted || in3d) && (
+        <Ground>
+          <ellipse cx={spot.x} cy={spot.y} rx={h * 0.36} ry={h * 0.13} fill="rgba(243, 233, 210, 0.8)" stroke="rgba(59, 47, 47, 0.6)" strokeWidth={1.2} />
+        </Ground>
       )}
+      <g transform={`translate(${c.x} ${c.y})`} className={in3d ? 'in-3d' : undefined}>
+        {painted ? (
+          <g transform={`translate(${SIZE * 0.5} ${SIZE * 0.02})`}>
+            <g style={SPRITE_SHADOW}>
+              <Sprite name="blocker" x={-h * 0.5} y={-h * 0.62} width={h} height={h} className="piece-body piece-blocker" />
+            </g>
+          </g>
+        ) : art ? (
+          // The blocker is neutral: pinned to the ink colour (it used to render black).
+          <g style={{ color: INK }}>
+            <InlineArt art={art} x={-w / 2} y={-h / 2} width={w} height={h} className="piece-body piece-blocker" />
+          </g>
+        ) : (
+          <>
+            <circle r={SIZE * 0.3} fill={INK} stroke="var(--gold)" strokeWidth={3} />
+            <GameIcon name="skull" size={SIZE * 0.42} x={-SIZE * 0.21} y={-SIZE * 0.21} className="blocker-glyph" />
+          </>
+        )}
+      </g>
     </g>
   );
 }
 
-/** All placed pieces (roads + buildings) for one board. */
+/**
+ * All placed pieces (roads + buildings) for one board. While the 3D pieces show, each piece's 2D
+ * drawing stays in the DOM (owner, tooltip, tests) but invisible (.in-3d, see styles.css).
+ */
 export function PiecesLayer({ pieces, graph }: { pieces: Pieces; graph: Graph }) {
   return (
     <g className="pieces">

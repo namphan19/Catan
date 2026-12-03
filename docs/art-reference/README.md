@@ -142,7 +142,7 @@ Game đang dùng SVG tại `packages/client/public/assets/`. Bảng ánh xạ:
 ## 4. Đề xuất bước tiếp theo
 1. Chọn phong cách: dùng bìa C&K (`cities-knights/p01-001`) làm mood board.
 2. Lập danh sách asset cần làm mới theo mục 3, ưu tiên: hexes (terrain), thẻ tài nguyên, quân cờ, dice.
-3. Với 3D (`packages/client/src/board3d/`): hexes và quân cờ hiện là prism + texture SVG. Hình trang COMPONENTS (`base/p03`) cho thấy tỷ lệ và màu sắc gốc của quân cờ (đỏ, xanh dương, trắng, cam).
+3. Với 3D (chỉ quân cờ, `packages/client/src/board/pieces3d/`, model dựng bằng Forma: `tools/forma/`). Hình trang COMPONENTS (`base/p03`) cho thấy tỷ lệ và màu sắc gốc của quân cờ (đỏ, xanh dương, trắng, cam).
 4. Nếu cần model 3D thực sự (quân cờ, thành phố, robber), đây là phần rulebook **không cung cấp**. Có thể dùng `blender.generate_3d` hoặc vẽ lại trong Blender theo tỷ lệ từ ảnh.
 
 ## 5. Cách tái tạo thư mục này

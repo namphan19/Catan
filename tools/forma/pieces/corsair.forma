@@ -1,0 +1,25 @@
+# Corsair (Tidelands): the neutral pirate ship on its sea hex, seen from the side like the 2D
+# sprite. Black hull (a lens-shaped plan cut by the side profile: low ends, raised sheer), mast and
+# a red sail facing the viewer.
+K = 1.2
+L = 0.80
+Wh = 0.15
+Hh = 0.17
+b = 0.025
+_plan = extrude2d([(-L/2, 0), (-L*0.39, Wh*0.6), (-L*0.23, Wh*0.91), (0, Wh), (L*0.23, Wh*0.91), (L*0.39, Wh*0.6), (L/2, 0), (L*0.39, -Wh*0.6), (L*0.23, -Wh*0.91), (0, -Wh), (-L*0.23, -Wh*0.91), (-L*0.39, -Wh*0.6)], 0, Hh)
+  | bevel(vertical, b, segs=3) | bevel(top_rim, 0.015, segs=3)
+_side = extrude2d([(-L*0.33, 0), (L*0.33, 0), (L/2 + 0.01, Hh + 0.01), (-L/2 - 0.01, Hh + 0.01)], -0.3, 0.3) | rot(90, 0, 0)
+hull = _plan | intersect(_side)
+  | smooth(angle=40)
+  | scale(K, K, K)
+  | mat("hull", color=(0.015, 0.013, 0.013), roughness=0.6)
+mast = cyl(0.02, 0.6, segs=20, z0=Hh - 0.03)
+  | smooth(angle=40)
+  | scale(K, K, K)
+  | mat("hull", color=(0.015, 0.013, 0.013), roughness=0.6)
+sail = extrude2d([(-0.17, Hh + 0.12), (0.17, Hh + 0.12), (0.17, Hh + 0.42), (-0.17, Hh + 0.42)], -0.015, 0.015)
+  | bevel(vertical, 0.012, segs=3) | bevel(top_rim, 0.01, segs=2) | bevel(bottom_rim, 0.01, segs=2)
+  | rot(90, 0, 0) | move(0, -0.035, 0)
+  | smooth(angle=40)
+  | scale(K, K, K)
+  | mat("sail", color=(0.45, 0.02, 0.015), roughness=0.7)

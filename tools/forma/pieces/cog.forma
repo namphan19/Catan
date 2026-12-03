@@ -1,0 +1,26 @@
+# Cog (Tidelands): lies on its sea edge like a road, seen mostly from above, as the 2D cog-top
+# sprite. Hull: one prism from a symmetric lens-shaped plan (length along X), in the owner's
+# colour; mast and a square sail across the hull (thick, so it reads from above as the 2D sprite's
+# cross plank). The part only_war (a crenellated stern castle)
+# is shown only for a warship (Corsair Coves), so one model serves both.
+L = 0.70
+Wh = 0.11
+Hh = 0.09
+b = 0.02
+hull = extrude2d([(-L/2, 0), (-L*0.39, Wh*0.6), (-L*0.23, Wh*0.91), (0, Wh), (L*0.23, Wh*0.91), (L*0.39, Wh*0.6), (L/2, 0), (L*0.39, -Wh*0.6), (L*0.23, -Wh*0.91), (0, -Wh), (-L*0.23, -Wh*0.91), (-L*0.39, -Wh*0.6)], 0, Hh)
+  | bevel(vertical, b, segs=3) | bevel(top_rim, b, segs=3) | bevel(bottom_rim, b, segs=3)
+  | smooth(angle=40)
+  | mat("player", color=(0.92, 0.92, 0.92), roughness=0.55)
+mast = cyl(0.02, 0.3, segs=20, z0=Hh - 0.02)
+  | smooth(angle=40)
+  | mat("wood", color=(0.17, 0.1, 0.06), roughness=0.7)
+sail = extrude2d([(-0.035, -0.15), (0.035, -0.15), (0.035, 0.15), (-0.035, 0.15)], Hh + 0.06, Hh + 0.2)
+  | bevel(vertical, 0.016, segs=3) | bevel(top_rim, 0.014, segs=3) | bevel(bottom_rim, 0.014, segs=3)
+  | move(-0.025, 0, 0)
+  | smooth(angle=40)
+  | mat("canvas", color=(0.85, 0.77, 0.6), roughness=0.8)
+only_war = extrude2d([(-0.06, 0), (0.06, 0), (0.06, 0.11), (0.03, 0.11), (0.03, 0.08), (-0.03, 0.08), (-0.03, 0.11), (-0.06, 0.11)], -0.055, 0.055)
+  | bevel(vertical, 0.01, segs=3) | bevel(top_rim, 0.01, segs=3) | bevel(bottom_rim, 0.01, segs=3)
+  | rot(90, 0, 0) | move(L*0.3, 0, Hh - 0.01)
+  | smooth(angle=40)
+  | mat("wood", color=(0.17, 0.1, 0.06), roughness=0.7)

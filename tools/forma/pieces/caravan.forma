@@ -1,0 +1,19 @@
+# Caravan (Strongholds): a covered cart. Body and four wheels in the owner's colour, a cream
+# canvas hood (half cylinder along the cart) on top.
+L = 0.44
+W = 0.24
+WR = 0.07
+WT = 0.035
+BH = 0.12
+b = 0.014
+def wheel(x, y) = cyl(WR, WT, segs=32, z0=0) | bevel(top_rim, 0.01, segs=2) | bevel(bottom_rim, 0.01, segs=2)
+  | rot(90, 0, 0) | move(x, y + WT/2, WR)
+caravan = extrude2d([(-L/2, -W/2), (L/2, -W/2), (L/2, W/2), (-L/2, W/2)], WR, WR + BH)
+  | bevel(vertical, b, segs=3) | bevel(top_rim, b, segs=3) | bevel(bottom_rim, b, segs=3)
+  | add(wheel(-L * 0.28, -W/2 - WT/2 + 0.01)) | add(wheel(L * 0.28, -W/2 - WT/2 + 0.01))
+  | add(wheel(-L * 0.28, W/2 + WT/2 - 0.01)) | add(wheel(L * 0.28, W/2 + WT/2 - 0.01))
+  | smooth(angle=40)
+  | mat("player", color=(0.92, 0.92, 0.92), roughness=0.55)
+hood = cyl(W/2 - 0.012, L - 0.07, axis=x, segs=40) | intersect(box(L, W, W, z0=0)) | move(0, 0, WR + BH - 0.005)
+  | smooth(angle=40)
+  | mat("canvas", color=(0.85, 0.77, 0.6), roughness=0.8)

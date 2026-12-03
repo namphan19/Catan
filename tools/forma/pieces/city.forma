@@ -1,0 +1,18 @@
+# City: the 2D sprite's L-shaped keep (art2d/piece/city.webp) as a solid, with a gable roof on
+# the tall block only (PO 2026-12-03), same roof pitch as the settlement; the low wing stays flat.
+# One prism: the profile seen from the front (tall block left, low wing right), extruded through
+# the depth D, every edge rounded with 3 segments. The roof is symmetric about the tall block.
+L = 0.50
+D = 0.30
+T = 0.20
+HT = 0.38
+HL = 0.20
+P = 0.9
+b = 0.022
+_x0 = -L/2
+_xw = -L/2 + T
+city = extrude2d([(_x0, 0), (L/2, 0), (L/2, HL), (_xw, HL), (_xw, HT), (_x0 + T/2, HT + P*T/2), (_x0, HT)], -D/2, D/2)
+  | bevel(vertical, b, segs=3) | bevel(top_rim, b, segs=3) | bevel(bottom_rim, b, segs=3)
+  | rot(90, 0, 0)
+  | smooth(angle=40)
+  | mat("player", color=(0.92, 0.92, 0.92), roughness=0.55)

@@ -92,6 +92,7 @@ const CONTENT_TYPES: Record<string, string> = {
   '.otf': 'font/otf',
   '.txt': 'text/plain; charset=utf-8',
   '.wasm': 'application/wasm',
+  '.glb': 'model/gltf-binary',
   '.webmanifest': 'application/manifest+json',
 };
 

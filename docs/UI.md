@@ -178,7 +178,7 @@ The frontend must fall back to simple shapes when an asset file is missing (asse
 
 ## Component structure (packages/client/src)
 ui/ (tokens.css, Button, Panel, Dialog, Toast, Tooltip), board/ (Board, HexTile, Token, Harbor, Piece,
-Highlights), board3d/ (Board3D, terrain, decor, pieces3d, strongholds3d), table/ (GameTable, TopBar, PlayerCards, PlayerDialog,
+Highlights, pieces3d/: the 3D pieces drawn over the 2D board, models from tools/forma), table/ (GameTable, TopBar, PlayerCards, PlayerDialog,
 ActionBar + BuildSlot, HandPanel), strongholds/ (Panel, Hud: RaidLane / TrackRail / ShLevels / warden ring, AdvanceHand, BoardExtras, ChoiceDialogs, chooser), tidelands/Hud (ScenarioBadge, TlSeatLine, GoldPicker, TlBuildSlots), highlands/Hud (HlSeatLine, HlBuildSlots, FoundMoment), dialogs/
 (DiscardDialog, StealDialog, TradeDialog, CardDialog), shell/ (HomeScreen, home.css (online home fallback), OnlineHome, Lobby,
 ChatBubble, HotseatShell, PassDeviceCover, autosave, hub.css), ui/Avatar, i18n/. GameTable takes { view, legal, onAction, events } only, so the online

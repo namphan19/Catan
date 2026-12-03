@@ -1,0 +1,38 @@
+# Warden (Strongholds): the 2D sprite's great helm on a round base. Base and plume (a crest from
+# the brow over the top) in the owner's colour, the helm plain steel with a dark T visor.
+# Drawn K times its natural size, as big as the 2D helm. Rank marks: parts named only_r2 (gold band) and only_r3 (gold crown) are shown only for that
+# rank by the game (Pieces3D), so one model serves all three ranks.
+K = 1.35
+BR = 0.15
+BH = 0.045
+HR = 0.115
+HZ = 0.26
+b = 0.012
+base = revolve([(BR - b, 0), (BR, b), (BR, BH - b), (BR - b, BH), (0, BH)], segs=48)
+  | smooth(angle=40)
+  | scale(K, K, K)
+  | mat("player", color=(0.92, 0.92, 0.92), roughness=0.55)
+helm = revolve([(HR, BH - 0.005), (HR, HZ), (HR * 0.94, HZ + HR * 0.34), (HR * 0.77, HZ + HR * 0.64), (HR * 0.5, HZ + HR * 0.87), (HR * 0.17, HZ + HR * 0.985), (0, HZ + HR)], segs=48)
+  | smooth(angle=40)
+  | scale(K, K, K)
+  | mat("steel", color=(0.3, 0.32, 0.36), roughness=0.35)
+_shell = cyl(HR + 0.006, 1, segs=48, z0=0) | cut(cyl(HR - 0.02, 1.2, segs=48, z0=-0.1))
+visor = box(0.17, 0.2, 0.036) | move(0, -0.1, HZ - 0.065) | add(box(0.036, 0.2, 0.11) | move(0, -0.1, HZ - 0.12))
+  | intersect(_shell)
+  | scale(K, K, K)
+  | mat("ink", color=(0.02, 0.015, 0.015), roughness=0.7)
+plume = extrude2d([(-0.05, HZ + 0.07), (-0.06, HZ + 0.15), (-0.035, HZ + 0.21), (0.02, HZ + 0.245), (0.09, HZ + 0.25), (0.15, HZ + 0.22), (0.185, HZ + 0.16), (0.18, HZ + 0.1), (0.13, HZ + 0.06), (0.06, HZ + 0.075), (0.02, HZ + 0.1)], -0.035, 0.035)
+  | bevel(vertical, 0.016, segs=3) | bevel(top_rim, 0.016, segs=3) | bevel(bottom_rim, 0.016, segs=3)
+  | rot(90, 0, 0) | rot(0, 0, 90)
+  | smooth(angle=40)
+  | scale(K, K, K)
+  | mat("player", color=(0.92, 0.92, 0.92), roughness=0.55)
+only_r2 = torus(HR + 0.004, 0.014) | move(0, 0, HZ + 0.005)
+  | smooth(angle=40)
+  | scale(K, K, K)
+  | mat("gold", color=(0.72, 0.42, 0.05), roughness=0.35)
+only_r3 = pipe(HR + 0.016, HR - 0.01, 0.045) | move(0, 0, HZ - 0.005)
+  | add(cone(0.026, 0, 0.05) | move(0, 0, HZ + 0.04) | radial(6, r=HR + 0.003))
+  | smooth(angle=40)
+  | scale(K, K, K)
+  | mat("gold", color=(0.72, 0.42, 0.05), roughness=0.35)

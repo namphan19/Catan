@@ -12,6 +12,9 @@
 // - `focusOwner` fades everyone else's pieces; `autoFocus` zooms to clustered picks on touch screens.
 import {
   createContext,
+  lazy,
+  useLayoutEffect,
+  Suspense,
   useCallback,
   useContext,
   useEffect,
@@ -38,7 +41,14 @@ import { art2dUrl, useAssets } from './assets';
 import { hexAt, isCoarsePointer, nearestSpot, snapRadiusPx, spotsBox, swallowNextClick } from './interact';
 import { useI18n } from '../i18n';
 import { GameIcon } from '../ui/GameIcon';
+import { readPieces3D, writePieces3D } from './pieces3d/mode';
+import type { Pieces3DStatus, View3D } from './pieces3d/Pieces3D';
+import { cssTransform, PERSPECTIVE, screenToBoard, screenToView, type BoardView, type Box, type Tf } from './projection';
+import { Pieces3DContext, Pieces3DStore } from './pieces3d/registry';
 import './interact.css';
+
+// three.js + the models load only when the 3D pieces are on (own chunk).
+const Pieces3D = lazy(() => import('./pieces3d/Pieces3D'));
 
 /** A piece being dragged to one of `targets` (board spot ids). */
 export interface DragOpts {
@@ -102,12 +112,6 @@ export interface BoardProps {
   apiRef?: MutableRefObject<BoardApi | null>;
 }
 
-interface Tf {
-  s: number;
-  tx: number;
-  ty: number;
-}
-
 /** How far the sea rectangle extends past the board extent (user units). */
 const SEA_PAD = SIZE * 30;
 
@@ -122,6 +126,17 @@ const LONG_PRESS_MS = 450;
 const HOVER_INSPECT_MS = 250;
 /** Auto-focus never zooms further than this. */
 const FOCUS_MAX_SCALE = 2.2;
+
+/** 3D board: the tilt away from the viewer (degrees, 0 = from straight above) and its range. */
+const TILT_DEFAULT = 40;
+const TILT_MIN = 10;
+const TILT_MAX = 62;
+/** Turn per button press, and per px of a mouse drag (degrees). */
+const SPIN_STEP = 45;
+const ORBIT_PER_PX = 0.35;
+/** The 3D board is drawn this much larger: tilted, it would look shorter than the flat board. */
+const ZOOM_3D = 1.25;
+const clampTilt = (t: number) => Math.min(TILT_MAX, Math.max(TILT_MIN, t));
 
 interface Inspect {
   hex: string;
@@ -195,19 +210,135 @@ export function Board({
   const svgRef = useRef<SVGSVGElement>(null);
   const gRef = useRef<SVGGElement>(null);
   const [tf, setTf] = useState<Tf>({ s: 1, tx: 0, ty: 0 });
-  const drag = useRef<{ x: number; y: number; tx: number; ty: number; active: boolean } | null>(null);
+  // The 3D board (PO 2026-12-03): the 2D board art tilted and turned in perspective (CSS 3D
+  // transform on both SVG layers, see projection.ts), every piece on it a 3D model in a WebGL
+  // canvas between the tiles and the highlights. Each 2D piece registers its 3D stand-in (use3D,
+  // pieces3d/registry) and stays in the DOM (tooltips, owners, tests), invisible once the 3D ones
+  // are drawn. The "3D" button switches to the flat 2D board; no WebGL -> 2D as before.
+  const [p3dOn, setP3dOn] = useState(readPieces3D);
+  const [p3dStatus, setP3dStatus] = useState<Pieces3DStatus | 'loading'>('loading');
+  const show3d = p3dOn && p3dStatus === 'ready';
+  const view3d = p3dOn && p3dStatus !== 'failed';
+  const [orbit, setOrbit] = useState({ spin: 0, tilt: TILT_DEFAULT });
+  const spin = view3d ? orbit.spin : 0;
+  const tilt = view3d ? orbit.tilt : 0;
+  const zoom3 = view3d ? ZOOM_3D : 1;
+  const orbitRef = useRef(orbit);
+  orbitRef.current = orbit;
+  // Layout boxes of the wrap and the SVG layers in it (the HUD insets the SVG box), untransformed.
+  const [box, setBox] = useState<Box | null>(null);
+  useLayoutEffect(() => {
+    const wrap = wrapRef.current;
+    const svg = svgRef.current;
+    if (!wrap || !svg) return;
+    const measure = () => {
+      const cs = getComputedStyle(svg);
+      const b: Box = {
+        w: wrap.clientWidth,
+        h: wrap.clientHeight,
+        bx: parseFloat(cs.left) || 0,
+        by: parseFloat(cs.top) || 0,
+        bw: svg.clientWidth,
+        bh: svg.clientHeight,
+      };
+      setBox((prev) => (prev && (Object.keys(b) as (keyof Box)[]).every((k) => prev[k] === b[k]) ? prev : b));
+    };
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(wrap);
+    ro.observe(svg);
+    return () => ro.disconnect();
+  }, []);
+  const view: View3D | null = useMemo(() => (box && box.bw ? { ...box, ext, tf, spin, tilt, zoom: zoom3 } : null), [box, ext, tf, spin, tilt, zoom3]);
+  const viewRef = useRef(view);
+  viewRef.current = view;
+  /** The board view right now. */
+  const currentView = useCallback((): BoardView | null => (viewRef.current ? { ...viewRef.current } : null), []);
+  /** Client px -> px in the board box. */
+  const inBox = useCallback((cx: number, cy: number): [number, number] => {
+    const r = wrapRef.current?.getBoundingClientRect();
+    return r ? [cx - r.left, cy - r.top] : [cx, cy];
+  }, []);
+  // Smooth turn for the rotate buttons and the reset.
+  const orbitAnim = useRef<number | null>(null);
+  /** Where a running turn animation ends (a second press goes on from there). */
+  const orbitGoal = useRef<{ spin: number; tilt: number } | null>(null);
+  const stopOrbitAnim = () => {
+    if (orbitAnim.current !== null) cancelAnimationFrame(orbitAnim.current);
+    orbitAnim.current = null;
+    orbitGoal.current = null;
+  };
+  const orbitTo = (to: { spin: number; tilt: number }) => {
+    stopOrbitAnim();
+    orbitGoal.current = to;
+    const from = orbitRef.current;
+    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return setOrbit(to);
+    const t0 = performance.now();
+    const step = (now: number) => {
+      const k = Math.min(1, (now - t0) / 320);
+      const e = 1 - (1 - k) ** 3;
+      setOrbit({ spin: from.spin + (to.spin - from.spin) * e, tilt: from.tilt + (to.tilt - from.tilt) * e });
+      orbitAnim.current = k < 1 ? requestAnimationFrame(step) : null;
+      if (k >= 1) orbitGoal.current = null;
+    };
+    orbitAnim.current = requestAnimationFrame(step);
+  };
+  useEffect(() => stopOrbitAnim, []);
+  const spinBy = (d: number) => {
+    const from = orbitGoal.current ?? orbitRef.current;
+    orbitTo({ spin: Math.round((from.spin + d) / SPIN_STEP) * SPIN_STEP, tilt: from.tilt });
+  };
+  const [p3dStore] = useState(() => new Pieces3DStore());
+  const [groundG, setGroundG] = useState<SVGGElement | null>(null);
+  const p3dCtx = useMemo(
+    () => ({ store: p3dOn && p3dStatus !== 'failed' ? p3dStore : null, shown: show3d, ghost: false, ground: groundG }),
+    [p3dOn, p3dStatus, p3dStore, show3d, groundG],
+  );
+  // Hover previews (`ghost`) are drawn OVER the highlights, as in 2D: their own small 3D layer above
+  // the top SVG, created on the first hover (touch screens never hover, so never pay for it).
+  const [ghostStore] = useState(() => new Pieces3DStore());
+  const [ghostLayer, setGhostLayer] = useState<Pieces3DStatus | 'loading' | null>(null);
+  const ghostLayerOn = show3d && ghostLayer !== null && ghostLayer !== 'failed';
+  const p3dGhostCtx = useMemo(
+    () => ({ store: ghostLayerOn ? ghostStore : null, shown: ghostLayerOn && ghostLayer === 'ready', ghost: true, ground: groundG }),
+    [ghostLayerOn, ghostLayer, ghostStore, groundG],
+  );
+  const togglePieces3D = () => {
+    writePieces3D(!p3dOn);
+    setP3dStatus('loading');
+    setGhostLayer(null);
+    setP3dOn(!p3dOn);
+  };
+  /** A press on the board: pans, or (3D, mouse) turns and tilts the board once it moves. */
+  const drag = useRef<{
+    x: number;
+    y: number;
+    tx: number;
+    ty: number;
+    /** View point under the press (pans keep it under the pointer). */
+    vx: number;
+    vy: number;
+    orbit: { spin: number; tilt: number } | null;
+    active: boolean;
+  } | null>(null);
   const hl = highlights ?? EMPTY_HIGHLIGHTS;
   const hlIds = useMemo(() => [...hl.vertices, ...hl.edges, ...hl.hexes], [hl]);
   /** The kind of pointer of the latest press (taps get a wider snap radius than a mouse). */
   const lastPointer = useRef('mouse');
 
-  /** Client px → board units, plus the current px per board unit. */
-  const toBoard = useCallback((cx: number, cy: number) => {
-    const m = gRef.current?.getScreenCTM();
-    if (!m) return null;
-    const p = new DOMPoint(cx, cy).matrixTransform(m.inverse());
-    return { x: p.x, y: p.y, ppu: m.a || 1 };
-  }, []);
+  /** Client px → board units, plus the current px per board unit (through the 3D tilt / turn). */
+  const toBoard = useCallback(
+    (cx: number, cy: number) => {
+      const v = currentView();
+      return v ? screenToBoard(v, ...inBox(cx, cy)) : null;
+    },
+    [currentView, inBox],
+  );
+  /** Client px → viewBox units (independent of pan / zoom: the anchor of a zoom or pan). */
+  const toView = useCallback(
+    (cx: number, cy: number, v: BoardView | null = currentView()) => (v ? screenToView(v, ...inBox(cx, cy)) : null),
+    [currentView, inBox],
+  );
 
   // Keep the board's centre inside the viewBox, so a fast drag / zoom can never push the
   // whole island off-screen and leave only the sea.
@@ -256,9 +387,9 @@ export function Board({
     const onWheel = (e: WheelEvent) => {
       e.preventDefault();
       stopAnim();
-      const ctm = el.getScreenCTM();
-      if (!ctm) return;
-      const pt = new DOMPoint(e.clientX, e.clientY).matrixTransform(ctm.inverse());
+      const v = toView(e.clientX, e.clientY);
+      if (!v) return;
+      const pt = { x: v[0], y: v[1] };
       setTf((prev) => {
         const s = Math.min(MAX_SCALE, Math.max(MIN_SCALE, prev.s * Math.exp(-e.deltaY * 0.0012)));
         const bx = (pt.x - prev.tx) / prev.s;
@@ -268,7 +399,7 @@ export function Board({
     };
     el.addEventListener('wheel', onWheel, { passive: false });
     return () => el.removeEventListener('wheel', onWheel);
-  }, []);
+  }, [toView]);
 
   // ---- Inspecting a hex: hover a number token (mouse), long press (touch) or right click ----------
   const [inspect, setInspect] = useState<Inspect | null>(null);
@@ -318,7 +449,7 @@ export function Board({
   // Two fingers pinch-zoom (touch screens), anchored at the point between them. While a pinch
   // runs the one-finger pan is dropped, and a lifted finger ends the pinch.
   const touches = useRef(new Map<number, { x: number; y: number }>());
-  const pinch = useRef<{ d0: number; s0: number; tx0: number; ty0: number; bx: number; by: number; pxPerUnit: number; mx: number; my: number } | null>(null);
+  const pinch = useRef<{ d0: number; s0: number; bx: number; by: number; a0: number; spin0: number } | null>(null);
   const pinched = useRef(false);
   useEffect(() => {
     const el = svgRef.current;
@@ -326,7 +457,7 @@ export function Board({
     const pts = touches.current;
     const dist = () => {
       const [p, q] = [...pts.values()];
-      return { d: Math.hypot(p.x - q.x, p.y - q.y), mx: (p.x + q.x) / 2, my: (p.y + q.y) / 2 };
+      return { d: Math.hypot(p.x - q.x, p.y - q.y), a: (Math.atan2(q.y - p.y, q.x - p.x) * 180) / Math.PI, mx: (p.x + q.x) / 2, my: (p.y + q.y) / 2 };
     };
     const down = (e: PointerEvent) => {
       if (e.pointerType !== 'touch') return;
@@ -335,22 +466,18 @@ export function Board({
       drag.current = null; // a second finger turns the pan into a pinch
       window.clearTimeout(pressTimer.current);
       pinched.current = true;
-      const ctm = el.getScreenCTM();
-      const rect = el.getBoundingClientRect();
-      if (!ctm) return;
-      const { d, mx, my } = dist();
-      const pt = new DOMPoint(mx, my).matrixTransform(ctm.inverse());
+      const { d, a, mx, my } = dist();
+      const pt = toView(mx, my);
+      if (!pt) return;
       const prev = tfRef.current;
+      stopOrbitAnim();
       pinch.current = {
         d0: Math.max(d, 1),
         s0: prev.s,
-        tx0: prev.tx,
-        ty0: prev.ty,
-        bx: (pt.x - prev.tx) / prev.s,
-        by: (pt.y - prev.ty) / prev.s,
-        pxPerUnit: Math.min(rect.width / ext.w, rect.height / ext.h),
-        mx,
-        my,
+        bx: (pt[0] - prev.tx) / prev.s,
+        by: (pt[1] - prev.ty) / prev.s,
+        a0: a,
+        spin0: orbitRef.current.spin,
       };
     };
     const move = (e: PointerEvent) => {
@@ -358,12 +485,20 @@ export function Board({
       pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
       const p = pinch.current;
       if (!p || pts.size !== 2) return;
-      const { d, mx, my } = dist();
+      const { d, a, mx, my } = dist();
       const s = Math.min(MAX_SCALE, Math.max(MIN_SCALE, (p.s0 * d) / p.d0));
-      // Anchor point in viewBox units, moved along with the fingers' midpoint.
-      const ax = p.bx * p.s0 + p.tx0 + (mx - p.mx) / p.pxPerUnit;
-      const ay = p.by * p.s0 + p.ty0 + (my - p.my) / p.pxPerUnit;
-      setTf(clampRef.current({ s, tx: ax - p.bx * s, ty: ay - p.by * s }));
+      // 3D board: twisting the two fingers turns it.
+      const v = currentView();
+      if (!v) return;
+      if (v.tilt > 0) {
+        const spin = p.spin0 + (((a - p.a0 + 540) % 360) - 180);
+        setOrbit((o) => ({ ...o, spin }));
+        v.spin = spin;
+      }
+      // The board point first under the fingers' midpoint follows the midpoint.
+      const pt = toView(mx, my, v);
+      if (!pt) return;
+      setTf(clampRef.current({ s, tx: pt[0] - p.bx * s, ty: pt[1] - p.by * s }));
     };
     const up = (e: PointerEvent) => {
       if (!pts.delete(e.pointerId)) return;
@@ -384,7 +519,7 @@ export function Board({
       window.removeEventListener('pointerup', up);
       window.removeEventListener('pointercancel', up);
     };
-  }, [ext]);
+  }, [ext, toView, currentView]);
 
   const onPointerDown = (e: React.PointerEvent<SVGSVGElement>) => {
     lastPointer.current = e.pointerType;
@@ -393,9 +528,12 @@ export function Board({
     stopAnim();
     // Clear a selection left from before (e.g. a double click) so the drag starts clean.
     window.getSelection()?.removeAllRanges();
-    const rect = svgRef.current?.getBoundingClientRect();
-    if (!rect) return;
-    drag.current = { x: e.clientX, y: e.clientY, tx: tf.tx, ty: tf.ty, active: false };
+    const v0 = toView(e.clientX, e.clientY);
+    if (!v0) return;
+    // 3D board: a mouse drag turns (left / right) and tilts (up / down) it; Shift + drag pans.
+    const orbitDrag = view3d && e.pointerType === 'mouse' && !e.shiftKey;
+    if (orbitDrag) stopOrbitAnim();
+    drag.current = { x: e.clientX, y: e.clientY, tx: tf.tx, ty: tf.ty, vx: v0[0], vy: v0[1], orbit: orbitDrag ? { ...orbitRef.current } : null, active: false };
     // Touch: a long press without moving inspects the hex under the finger.
     pressFired.current = false;
     cancelPress();
@@ -410,8 +548,6 @@ export function Board({
         }
       }, LONG_PRESS_MS);
     }
-    // The viewBox is fitted with "meet": the smaller ratio is the real px per user unit.
-    const pxPerUnit = Math.min(rect.width / ext.w, rect.height / ext.h);
     const pointerId = e.pointerId;
     const move = (ev: PointerEvent) => {
       const d = drag.current;
@@ -424,10 +560,17 @@ export function Board({
         cancelPress();
         svgRef.current?.setPointerCapture(pointerId);
       }
-      // Compute the target now: the updater runs later, when a fast release may already
-      // have cleared drag.current (reading it there crashed the board to a blank screen).
-      const tx = d.tx + dx / pxPerUnit;
-      const ty = d.ty + dy / pxPerUnit;
+      if (d.orbit) {
+        setOrbit({ spin: d.orbit.spin - dx * ORBIT_PER_PX, tilt: clampTilt(d.orbit.tilt - dy * ORBIT_PER_PX) });
+        return;
+      }
+      // Keep the view point first pressed under the pointer. Compute the target now: the updater
+      // runs later, when a fast release may already have cleared drag.current (reading it there
+      // crashed the board to a blank screen).
+      const v = toView(ev.clientX, ev.clientY);
+      if (!v) return;
+      const tx = d.tx + v[0] - d.vx;
+      const ty = d.ty + v[1] - d.vy;
       setTf((prev) => clampTf({ ...prev, tx, ty }));
     };
     const up = () => {
@@ -511,6 +654,9 @@ export function Board({
 
   // ---- Mouse hover: preview the piece, inspect a number token ----------------------------------
   const [hoverSpot, setHoverSpot] = useState<string | null>(null);
+  useEffect(() => {
+    if (show3d && hoverSpot && ghost && ghostLayer === null) setGhostLayer('loading');
+  }, [show3d, hoverSpot, ghost, ghostLayer]);
   useEffect(() => setHoverSpot(null), [hlIds]);
   const onPointerMove = (e: React.PointerEvent<SVGSVGElement>) => {
     if (e.pointerType !== 'mouse' || drag.current?.active || dragView) return;
@@ -644,189 +790,257 @@ export function Board({
 
   return (
     <BoardCtx.Provider value={api}>
-      <div className="board-wrap" ref={wrapRef}>
-        {focusOwner && <style>{focusCss(focusOwner)}</style>}
-        <svg
-          ref={svgRef}
-          className={`board-svg${focusOwner ? ' focusing' : ''}`}
-          viewBox={`${ext.x} ${ext.y} ${ext.w} ${ext.h}`}
-          role="application"
-          aria-label={t('appTitle')}
-          onPointerDown={onPointerDown}
-          onPointerMove={onPointerMove}
-          onPointerLeave={onPointerLeave}
-          onContextMenu={onContextMenu}
-          onClick={onSvgClick}
+      <Pieces3DContext.Provider value={p3dCtx}>
+        <div
+          className={`board-wrap${view3d ? ' board-wrap-3d' : ''}`}
+          ref={wrapRef}
+          style={view3d ? { perspective: `${PERSPECTIVE}px` } : undefined}
         >
-          <defs>
-            <pattern id="seaPat" width={seaTile} height={seaTile} patternUnits="userSpaceOnUse">
-              <image href={seaPath} width={seaTile} height={seaTile} preserveAspectRatio="none" />
-            </pattern>
-            <PieceTintDefs />
-          </defs>
-          <g ref={gRef} transform={`translate(${tf.tx} ${tf.ty}) scale(${tf.s})`}>
-            {/* The sea reaches far beyond the viewBox: the letterboxed area around the fitted
-                board (and any pan / zoom-out) shows the same wave pattern, never a flat seam. */}
-            <rect
-              className="board-sea"
-              x={ext.x - SEA_PAD}
-              y={ext.y - SEA_PAD}
-              width={ext.w + 2 * SEA_PAD}
-              height={ext.h + 2 * SEA_PAD}
-              fill={seaOk ? 'url(#seaPat)' : 'var(--sea)'}
-            />
-            {/* Sand bed under every tile (island + sea ring): tiles are drawn a little smaller
-                than their cell (HexTile TILE_GAP), so this shows as a seam between neighbours. */}
-            <g className="board-bed" style={{ filter: 'drop-shadow(0 3px 4px rgba(27, 21, 18, 0.45))' }}>
-              {[...board.hexes, ...seaRing].map((h) => (
-                <polygon key={`bed-${h.q},${h.r}`} points={hexPoints(h.q, h.r)} fill="#CDB27C" stroke="#CDB27C" strokeWidth={1.5} pointerEvents="none" />
-              ))}
-            </g>
-            {seaRing.map((h) => (
-              <SeaTile key={`sea-${h.q},${h.r}`} q={h.q} r={h.r} />
-            ))}
-            {board.hexes.map((h) => (
-              <HexTile key={h.id} hex={h} producing={producing?.has(h.id)} />
-            ))}
-            {sameNumber.map((id) => (
-              <polygon key={`same${id}`} points={hexPointsOf(id)} className={id === inspect?.hex ? 'hex-same main' : 'hex-same'} />
-            ))}
-            {board.harbors.map((hb, i) => (
-              <Harbor key={i} harbor={hb} graph={graph} isLand={isLand} />
-            ))}
-            <PiecesLayer pieces={pieces} graph={graph} />
-            {board.blocker && <Blocker hexId={board.blocker} />}
-            {overlay}
-            <HighlightsLayer hl={shownHl} graph={graph} labels={dragView ? undefined : spotLabels} hot={dragView ? undefined : hotSpots} />
-            {hoverSpot && ghost && !dragView && (
-              <g className="board-ghost" aria-hidden="true">
-                {ghost(hoverSpot)}
-              </g>
-            )}
-
-            {/* Click targets: only highlighted spots are interactive (pointer-events in CSS). */}
-            {[...hl.vertices].map((v) => (
-              <circle
-                key={`hitv${v}`}
-                cx={vertexPos(v as VertexId).x}
-                cy={vertexPos(v as VertexId).y}
-                r={SIZE * 0.3}
-                className="hit hit-vertex"
-                role="button"
-                tabIndex={0}
-                aria-label={spotLabel(graph.vertexHexes[v as VertexId], 'board_vertex')}
-                data-id={v}
-                onClick={(e) => {
-                  e.stopPropagation();
-                  onVertex?.(v as VertexId);
-                }}
-                onKeyDown={keyAct(() => onVertex?.(v as VertexId))}
-              >
-                <title>{spotLabel(graph.vertexHexes[v as VertexId], 'board_vertex')}</title>
-              </circle>
-            ))}
-            {[...hl.edges].map((e) => (
-              <EdgeHit
-                key={`hite${e}`}
-                edge={e as EdgeId}
-                layout={layout}
-                onEdge={onEdge}
-                label={spotLabel(graph.edgeHexes[e as EdgeId], 'board_edge')}
+          {focusOwner && <style>{focusCss(focusOwner)}</style>}
+          {/* Two SVG layers with the same viewBox and transform: the board itself below, the pieces,
+              highlights and click targets above, so the 3D pieces' canvas can sit in between. */}
+          <svg
+            className={`board-svg-base${focusOwner ? ' focusing' : ''}`}
+            viewBox={`${ext.x} ${ext.y} ${ext.w} ${ext.h}`}
+            aria-hidden="true"
+            style={{ transform: cssTransform(spin, tilt, zoom3) }}
+          >
+            <defs>
+              <pattern id="seaPat" width={seaTile} height={seaTile} patternUnits="userSpaceOnUse">
+                <image href={seaPath} width={seaTile} height={seaTile} preserveAspectRatio="none" />
+              </pattern>
+            </defs>
+            <g transform={`translate(${tf.tx} ${tf.ty}) scale(${tf.s})`}>
+              {/* The sea reaches far beyond the viewBox: the letterboxed area around the fitted
+                  board (and any pan / zoom-out) shows the same wave pattern, never a flat seam. */}
+              <rect
+                className="board-sea"
+                x={ext.x - SEA_PAD}
+                y={ext.y - SEA_PAD}
+                width={ext.w + 2 * SEA_PAD}
+                height={ext.h + 2 * SEA_PAD}
+                fill={seaOk ? 'url(#seaPat)' : 'var(--sea)'}
               />
-            ))}
-            {[...hl.hexes].map((h) => (
-              <polygon
-                key={`hith${h}`}
-                points={hexPointsOf(h)}
-                className="hit hit-hex"
-                role="button"
-                tabIndex={0}
-                aria-label={`${t('board_hex')} ${hexName(h)}`}
-                data-id={h}
-                onClick={(e) => {
-                  e.stopPropagation();
-                  onHex?.(h as HexId);
-                }}
-                onKeyDown={keyAct(() => onHex?.(h as HexId))}
-              >
-                <title>{`${t('board_hex')} ${hexName(h)}`}</title>
-              </polygon>
-            ))}
-            {/* Harbors the viewer trades through: a tap opens the bank trade at that rate. */}
-            {[...(harborActive ?? [])].map((i) => {
-              const hb = board.harbors[i];
-              if (!hb) return null;
-              const c = harborTileCentre(graph, hb.edge, isLand);
-              const label = t('board_harborTrade', { r: hb.ratio });
-              return (
+              {/* Sand bed under every tile (island + sea ring): tiles are drawn a little smaller
+                  than their cell (HexTile TILE_GAP), so this shows as a seam between neighbours. */}
+              <g className="board-bed" style={{ filter: 'drop-shadow(0 3px 4px rgba(27, 21, 18, 0.45))' }}>
+                {[...board.hexes, ...seaRing].map((h) => (
+                  <polygon key={`bed-${h.q},${h.r}`} points={hexPoints(h.q, h.r)} fill="#CDB27C" stroke="#CDB27C" strokeWidth={1.5} pointerEvents="none" />
+                ))}
+              </g>
+              {seaRing.map((h) => (
+                <SeaTile key={`sea-${h.q},${h.r}`} q={h.q} r={h.r} />
+              ))}
+              {board.hexes.map((h) => (
+                <HexTile key={h.id} hex={h} producing={producing?.has(h.id)} />
+              ))}
+              {sameNumber.map((id) => (
+                <polygon key={`same${id}`} points={hexPointsOf(id)} className={id === inspect?.hex ? 'hex-same main' : 'hex-same'} />
+              ))}
+              {board.harbors.map((hb, i) => (
+                <Harbor key={i} harbor={hb} graph={graph} isLand={isLand} />
+              ))}
+              {/* Ground marks of the 3D pieces (registry Ground): under the 3D canvas. */}
+              <g className="board-ground" ref={setGroundG} />
+            </g>
+          </svg>
+          {view3d && view && (
+            <Suspense fallback={null}>
+              <Pieces3D
+                store={p3dStore}
+                view={view}
+                focusOwner={focusOwner}
+                onStatus={setP3dStatus}
+              />
+            </Suspense>
+          )}
+          <svg
+            ref={svgRef}
+            className={`board-svg${focusOwner ? ' focusing' : ''}`}
+            viewBox={`${ext.x} ${ext.y} ${ext.w} ${ext.h}`}
+            style={{ transform: cssTransform(spin, tilt, zoom3) }}
+            role="application"
+            aria-label={t('appTitle')}
+            onPointerDown={onPointerDown}
+            onPointerMove={onPointerMove}
+            onPointerLeave={onPointerLeave}
+            onContextMenu={onContextMenu}
+            onClick={onSvgClick}
+          >
+            <defs>
+              <PieceTintDefs />
+            </defs>
+            <g ref={gRef} transform={`translate(${tf.tx} ${tf.ty}) scale(${tf.s})`}>
+              <PiecesLayer pieces={pieces} graph={graph} />
+              {board.blocker && <Blocker hexId={board.blocker} />}
+              {overlay}
+              <HighlightsLayer hl={shownHl} graph={graph} labels={dragView ? undefined : spotLabels} hot={dragView ? undefined : hotSpots} />
+              {hoverSpot && ghost && !dragView && (
+                <g className="board-ghost" aria-hidden="true">
+                  <Pieces3DContext.Provider value={p3dGhostCtx}>{ghost(hoverSpot)}</Pieces3DContext.Provider>
+                </g>
+              )}
+
+              {/* Click targets: only highlighted spots are interactive (pointer-events in CSS). */}
+              {[...hl.vertices].map((v) => (
                 <circle
-                  key={`harbor${i}`}
-                  cx={c.x}
-                  cy={c.y}
-                  r={SIZE * 0.46}
-                  className="harbor-hit"
+                  key={`hitv${v}`}
+                  cx={vertexPos(v as VertexId).x}
+                  cy={vertexPos(v as VertexId).y}
+                  r={SIZE * 0.3}
+                  className="hit hit-vertex"
                   role="button"
                   tabIndex={0}
-                  aria-label={label}
-                  data-kind={hb.kind}
+                  aria-label={spotLabel(graph.vertexHexes[v as VertexId], 'board_vertex')}
+                  data-id={v}
                   onClick={(e) => {
                     e.stopPropagation();
-                    onHarbor?.(i);
+                    onVertex?.(v as VertexId);
                   }}
-                  onKeyDown={keyAct(() => onHarbor?.(i))}
+                  onKeyDown={keyAct(() => onVertex?.(v as VertexId))}
                 >
-                  <title>{label}</title>
+                  <title>{spotLabel(graph.vertexHexes[v as VertexId], 'board_vertex')}</title>
                 </circle>
-              );
-            })}
-            {overlayTop}
-            {dragView && (
-              <g className="board-drag" aria-hidden="true">
-                {dragView.over && <DropRing graph={graph} id={dragView.over} />}
-                <g transform={`translate(${dragView.x} ${dragView.y})`} className="board-drag-ghost">
-                  {dragView.ghost ?? <circle r={SIZE * 0.24} className="board-drag-dot" />}
+              ))}
+              {[...hl.edges].map((e) => (
+                <EdgeHit
+                  key={`hite${e}`}
+                  edge={e as EdgeId}
+                  layout={layout}
+                  onEdge={onEdge}
+                  label={spotLabel(graph.edgeHexes[e as EdgeId], 'board_edge')}
+                />
+              ))}
+              {[...hl.hexes].map((h) => (
+                <polygon
+                  key={`hith${h}`}
+                  points={hexPointsOf(h)}
+                  className="hit hit-hex"
+                  role="button"
+                  tabIndex={0}
+                  aria-label={`${t('board_hex')} ${hexName(h)}`}
+                  data-id={h}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onHex?.(h as HexId);
+                  }}
+                  onKeyDown={keyAct(() => onHex?.(h as HexId))}
+                >
+                  <title>{`${t('board_hex')} ${hexName(h)}`}</title>
+                </polygon>
+              ))}
+              {/* Harbors the viewer trades through: a tap opens the bank trade at that rate. */}
+              {[...(harborActive ?? [])].map((i) => {
+                const hb = board.harbors[i];
+                if (!hb) return null;
+                const c = harborTileCentre(graph, hb.edge, isLand);
+                const label = t('board_harborTrade', { r: hb.ratio });
+                return (
+                  <circle
+                    key={`harbor${i}`}
+                    cx={c.x}
+                    cy={c.y}
+                    r={SIZE * 0.46}
+                    className="harbor-hit"
+                    role="button"
+                    tabIndex={0}
+                    aria-label={label}
+                    data-kind={hb.kind}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onHarbor?.(i);
+                    }}
+                    onKeyDown={keyAct(() => onHarbor?.(i))}
+                  >
+                    <title>{label}</title>
+                  </circle>
+                );
+              })}
+              {overlayTop}
+              {dragView && (
+                <g className="board-drag" aria-hidden="true">
+                  {dragView.over && <DropRing graph={graph} id={dragView.over} />}
+                  <g transform={`translate(${dragView.x} ${dragView.y})`} className="board-drag-ghost">
+                    {dragView.ghost ?? <circle r={SIZE * 0.24} className="board-drag-dot" />}
+                  </g>
                 </g>
-              </g>
+              )}
+            </g>
+          </svg>
+          {ghostLayerOn && view && (
+            <Suspense fallback={null}>
+              <Pieces3D store={ghostStore} view={view} onStatus={setGhostLayer} className="board-3d-ghost" />
+            </Suspense>
+          )}
+          {inspect && renderInspect && (
+            <div
+              className="board-inspect"
+              role="tooltip"
+              style={{
+                left: inspect.x,
+                top: inspect.y,
+                // Open towards the roomier side so the card never leaves the board.
+                transform: `translate(${inspect.x > wrapW / 2 ? 'calc(-100% - 14px)' : '14px'}, ${inspect.y > wrapH / 2 ? 'calc(-100% - 10px)' : '10px'})`,
+              }}
+            >
+              {renderInspect(inspect.hex)}
+            </div>
+          )}
+          <div className="board-zoom">
+            {controls}
+            <button
+              type="button"
+              className={`btn btn-icon board-3d-toggle${p3dOn ? ' on' : ''}`}
+              aria-pressed={p3dOn}
+              aria-label={t('board_pieces3d')}
+              title={t('board_pieces3d')}
+              onClick={togglePieces3D}
+            >
+              3D
+            </button>
+            {view3d && (
+              <>
+                <button type="button" className="btn btn-icon board-spin" data-dir="left" onClick={() => spinBy(-SPIN_STEP)} aria-label={t('board_spinLeft')} title={t('board_spinLeft')}>
+                  <SpinIcon mirror />
+                </button>
+                <button type="button" className="btn btn-icon board-spin" data-dir="right" onClick={() => spinBy(SPIN_STEP)} aria-label={t('board_spinRight')} title={t('board_spinRight')}>
+                  <SpinIcon />
+                </button>
+              </>
             )}
-          </g>
-        </svg>
-        {inspect && renderInspect && (
-          <div
-            className="board-inspect"
-            role="tooltip"
-            style={{
-              left: inspect.x,
-              top: inspect.y,
-              // Open towards the roomier side so the card never leaves the board.
-              transform: `translate(${inspect.x > wrapW / 2 ? 'calc(-100% - 14px)' : '14px'}, ${inspect.y > wrapH / 2 ? 'calc(-100% - 10px)' : '10px'})`,
-            }}
-          >
-            {renderInspect(inspect.hex)}
+            <button type="button" className="btn btn-icon" onClick={() => zoomBy(1.25)} aria-label={t('board_zoomIn')}>
+              <GameIcon name="plus" size={18} />
+            </button>
+            <button type="button" className="btn btn-icon" onClick={() => zoomBy(0.8)} aria-label={t('board_zoomOut')}>
+              <GameIcon name="minus" size={18} />
+            </button>
+            <button
+              type="button"
+              className="btn btn-icon"
+              onClick={() => {
+                stopAnim();
+                savedTf.current = null;
+                setTf({ s: 1, tx: 0, ty: 0 });
+                if (view3d) orbitTo({ spin: Math.round(orbitRef.current.spin / 360) * 360, tilt: TILT_DEFAULT });
+              }}
+              aria-label={t('board_reset')}
+            >
+              <GameIcon name="fit" size={18} />
+            </button>
           </div>
-        )}
-        <div className="board-zoom">
-          {controls}
-          <button type="button" className="btn btn-icon" onClick={() => zoomBy(1.25)} aria-label={t('board_zoomIn')}>
-            <GameIcon name="plus" size={18} />
-          </button>
-          <button type="button" className="btn btn-icon" onClick={() => zoomBy(0.8)} aria-label={t('board_zoomOut')}>
-            <GameIcon name="minus" size={18} />
-          </button>
-          <button
-            type="button"
-            className="btn btn-icon"
-            onClick={() => {
-              stopAnim();
-              savedTf.current = null;
-              setTf({ s: 1, tx: 0, ty: 0 });
-            }}
-            aria-label={t('board_reset')}
-          >
-            <GameIcon name="fit" size={18} />
-          </button>
         </div>
-      </div>
+      </Pieces3DContext.Provider>
     </BoardCtx.Provider>
+  );
+}
+
+/** A curved arrow turning clockwise (mirrored: anticlockwise), for the 3D board's turn buttons. */
+function SpinIcon({ mirror = false }: { mirror?: boolean }) {
+  return (
+    <svg width={18} height={18} viewBox="0 0 24 24" aria-hidden="true" style={mirror ? { transform: 'scaleX(-1)' } : undefined}>
+      <path d="M19 12a7 7 0 1 1-2.05-4.95" fill="none" stroke="currentColor" strokeWidth={2.4} strokeLinecap="round" />
+      <path d="M18.5 3.5v4.5H14" fill="none" stroke="currentColor" strokeWidth={2.4} strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
   );
 }
 
@@ -838,6 +1052,7 @@ function focusCss(owner: string): string {
     `.board-svg.focusing .tl-cog:not([data-owner=${id}])`,
     `.board-svg.focusing .sh-warden:not([data-owner=${id}])`,
     `.board-svg.focusing .sh-caravan:not([data-owner=${id}])`,
+    `.board-svg-base.focusing .board-ground [data-owner]:not([data-owner=${id}])`,
   ].join(',\n') + ' { opacity: 0.18; }';
 }
 

@@ -1,0 +1,11 @@
+# Road: the 2D road bar (board/Piece.tsx Road: 0.8 of the edge long, 0.17 hex radius wide) as a
+# solid stick. One prism: the rectangular section extruded along X, every edge rounded.
+L = 0.80
+Wd = 0.16
+Ht = 0.10
+b = 0.022
+road = extrude2d([(-Wd/2, 0), (Wd/2, 0), (Wd/2, Ht), (-Wd/2, Ht)], -L/2, L/2)
+  | bevel(vertical, b, segs=3) | bevel(top_rim, b, segs=3) | bevel(bottom_rim, b, segs=3)
+  | rot(90, 0, 0) | rot(0, 0, 90)
+  | smooth(angle=40)
+  | mat("player", color=(0.92, 0.92, 0.92), roughness=0.55)

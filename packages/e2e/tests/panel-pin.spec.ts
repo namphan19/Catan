@@ -53,7 +53,7 @@ test('pin the expansion panel beside the board', async ({ page }, testInfo) => {
   expect(Math.round(p.x + p.width)).toBe(vp.width);
   expect(p.y).toBe(0);
   expect(Math.round(p.height)).toBe(vp.height);
-  expect(await intoPanel(page, ['.board-area', '.board-svg', '.hud-tr', '.topbar-right', '.act-primary', '.hand', '.board-zoom'])).toEqual([]);
+  expect(await intoPanel(page, ['.board-area', '.board-wrap', '.hud-tr', '.topbar-right', '.act-primary', '.hand', '.board-zoom'])).toEqual([]);
   await expect(page.locator('.sh-rail')).toBeHidden();
   // the foot (build buttons, hand, advance cards, primary button) does not pile up
   const piled = await page.evaluate(() => {

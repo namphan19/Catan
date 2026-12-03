@@ -1,0 +1,10 @@
+# Toppled city (Strongholds): three rounded blocks, two side by side and one on top.
+C = 0.15
+g = 0.008
+b = 0.02
+def block(x, z) = extrude2d([(-C/2, -C/2), (C/2, -C/2), (C/2, C/2), (-C/2, C/2)], 0, C)
+  | bevel(vertical, b, segs=3) | bevel(top_rim, b, segs=3) | bevel(bottom_rim, b, segs=3)
+  | move(x, 0, z)
+toppled = block(-(C + g)/2, 0) | add(block((C + g)/2, 0)) | add(block(0, C))
+  | smooth(angle=40)
+  | mat("wood", color=(0.09, 0.055, 0.035), roughness=0.7)

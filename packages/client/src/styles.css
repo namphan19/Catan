@@ -526,14 +526,65 @@ button {
 }
 
 .board-svg {
+  /* Positioned so it paints above the base layer and the 3D pieces' canvas (both absolute). */
+  position: relative;
   width: 100%;
   height: 100%;
   display: block;
   touch-action: none;
   cursor: grab;
+  background: transparent;
+}
+
+/* The board itself (sea, tiles, harbors) under the 3D pieces; same box as .board-svg. */
+.board-svg-base {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  pointer-events: none;
   /* Letterboxing around the fitted (contained) viewBox reads as open sea, not beige
      margin — the board stays centred and fills the column (V4). */
   background: var(--sea);
+}
+
+/* 3D board pieces (board/pieces3d): one transparent WebGL canvas over the whole board area, between
+   the two SVG layers. Clicks go through to the SVG targets above it. Hover previews have their own
+   canvas over the top SVG (.board-3d-ghost), like the 2D preview drawn over the highlights. */
+.board-3d,
+.board-3d-ghost {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  pointer-events: none;
+}
+
+/* The 2D twins of the 3D pieces stay in the DOM (owner, tooltip, tests), just invisible (and
+   without their drop-shadow / tint filters, which would still cost paint time). */
+.board-svg .in-3d {
+  opacity: 0 !important;
+}
+.board-svg .in-3d,
+.board-svg .in-3d * {
+  filter: none !important;
+}
+
+/* 3D board: both SVG layers tilted and turned about their centre (Board / projection.ts), under the
+   wrap's perspective; kept on their own GPU layers so turning the board does not repaint them. */
+.board-wrap-3d .board-svg,
+.board-wrap-3d .board-svg-base {
+  transform-origin: 50% 50%;
+  will-change: transform;
+}
+
+.board-3d-toggle {
+  font-family: var(--font-head);
+  font-weight: 800;
+  font-size: 0.82rem;
+  letter-spacing: 0.02em;
 }
 
 .board-svg:active {

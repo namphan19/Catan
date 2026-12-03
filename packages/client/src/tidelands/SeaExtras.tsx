@@ -1,11 +1,14 @@
 // Board overlay of the Tidelands expansion: cogs, the corsair / corsair fleet, rewards on edges,
 // weavers' villages, wonder sites, corsair forts and landings. Display only (board coordinates).
-// Painted sprites (Tripo art, docs/ART_TIDELANDS.md) once they have loaded; the simple vector shapes
+// Ships, the corsair, forts and flags are 3D models when the 3D pieces show (board/pieces3d: each
+// registers its model with use3D and its 2D drawing turns invisible; badges stay 2D on top), else
+// painted sprites (Tripo art, docs/ART_TIDELANDS.md) once they have loaded; the simple vector shapes
 // stay as the fallback (same rule as the base pieces).
 import type { EdgeId, Graph, HexId, PlayerId, Pieces, VertexId } from '@hexgame/engine';
 import { edgeGeom, hexCenter, SIZE, vertexPos } from '../board/geom';
 import { Sprite, useSprite } from '../board/Piece';
 import { art2dUrl, useAssets } from '../board/assets';
+import { foldAngle, use3D } from '../board/pieces3d/registry';
 import { playerColor } from '../ui/colors';
 import { useI18n } from '../i18n';
 import type { TlView } from './view';
@@ -27,24 +30,25 @@ function useIcon(name: string | undefined): string | null {
 export function Cog({ graph, e, owner, war }: { graph: Graph; e: EdgeId; owner: PlayerId; war?: boolean }) {
   const g = edgeGeom(graph, e);
   const s = SIZE * 0.36;
-  const a = ((g.angle % 180) + 180) % 180;
-  const angle = a > 90 ? a - 180 : a;
+  const angle = foldAngle(g.angle);
   const color = playerColor(owner);
   const name = war ? 'warship-top' : 'cog-top';
   const painted = useSprite(name);
+  // 3D: lies on the edge like a road; a warship adds its stern castle (part only_war).
+  const in3d = use3D({ model: 'cog', flat: true, x: g.mid.x, y: g.mid.y, angle, owner, tag: war ? 'war' : undefined });
   if (painted) {
     const w = g.len * 0.86; // hull length along the edge; the sprite keeps its aspect inside the box
     // Shadow on the outer group so it keeps falling downwards whatever the hull's rotation.
     return (
       <g className={`tl-cog${war ? ' tl-warship' : ''}`} transform={`translate(${g.mid.x} ${g.mid.y})`} data-owner={owner} pointerEvents="none" style={SHADOW}>
-        <g transform={`rotate(${angle})`}>
+        <g transform={`rotate(${angle})`} className={in3d ? 'in-3d' : undefined}>
           <Sprite name={name} x={-w / 2} y={-w / 2} width={w} height={w} owner={owner} />
         </g>
       </g>
     );
   }
   return (
-    <g className={`tl-cog${war ? ' tl-warship' : ''}`} transform={`translate(${g.mid.x} ${g.mid.y}) rotate(${angle})`} data-owner={owner} pointerEvents="none">
+    <g className={`tl-cog${war ? ' tl-warship' : ''}${in3d ? ' in-3d' : ''}`} transform={`translate(${g.mid.x} ${g.mid.y}) rotate(${angle})`} data-owner={owner} pointerEvents="none">
       <path
         d={`M ${-s} ${-s * 0.05} L ${s} ${-s * 0.05} L ${s * 0.65} ${s * 0.42} L ${-s * 0.65} ${s * 0.42} Z`}
         fill={war ? '#2b2420' : color}
@@ -63,12 +67,15 @@ function Corsair({ hex, fleet }: { hex: HexId; fleet?: boolean }) {
   const c = hexCenter(hex);
   const s = SIZE * 0.5;
   const painted = useSprite('corsair');
+  const in3d = use3D({ model: 'corsair', x: c.x, y: c.y + SIZE * 0.22 });
   if (painted) {
     const w = SIZE * 1.0;
     return (
       <g className="tl-corsair" transform={`translate(${c.x} ${c.y + SIZE * 0.1})`} pointerEvents="none" style={SHADOW}>
         <title>{t(fleet ? 'tl_fleet' : 'tl_corsair')}</title>
-        <Sprite name="corsair" x={-w / 2} y={-w * 0.66} width={w} height={w} />
+        <g className={in3d ? 'in-3d' : undefined}>
+          <Sprite name="corsair" x={-w / 2} y={-w * 0.66} width={w} height={w} />
+        </g>
         {fleet && (
           <g transform={`translate(${w * 0.36} ${-w * 0.5})`}>
             <circle r={SIZE * 0.15} fill="#1f1a17" stroke="#9c2a22" strokeWidth={1.5} />
@@ -83,10 +90,12 @@ function Corsair({ hex, fleet }: { hex: HexId; fleet?: boolean }) {
   return (
     <g className="tl-corsair" transform={`translate(${c.x} ${c.y + SIZE * 0.1})`} pointerEvents="none">
       <title>{t(fleet ? 'tl_fleet' : 'tl_corsair')}</title>
-      <ellipse cx={0} cy={s * 0.55} rx={s * 0.95} ry={s * 0.22} fill="rgba(27,21,18,0.35)" />
-      <path d={`M ${-s} 0 L ${s} 0 L ${s * 0.6} ${s * 0.5} L ${-s * 0.6} ${s * 0.5} Z`} fill="#1f1a17" stroke="#000" strokeWidth={1.5} />
-      <line x1={0} y1={0} x2={0} y2={-s * 1.2} stroke="#000" strokeWidth={2} />
-      <path d={`M 0 ${-s * 1.15} L ${s * 0.85} ${-s * 0.25} L 0 ${-s * 0.25} Z`} fill="#9c2a22" stroke="#000" strokeWidth={1.2} />
+      <g className={in3d ? 'in-3d' : undefined}>
+        <ellipse cx={0} cy={s * 0.55} rx={s * 0.95} ry={s * 0.22} fill="rgba(27,21,18,0.35)" />
+        <path d={`M ${-s} 0 L ${s} 0 L ${s * 0.6} ${s * 0.5} L ${-s * 0.6} ${s * 0.5} Z`} fill="#1f1a17" stroke="#000" strokeWidth={1.5} />
+        <line x1={0} y1={0} x2={0} y2={-s * 1.2} stroke="#000" strokeWidth={2} />
+        <path d={`M 0 ${-s * 1.15} L ${s * 0.85} ${-s * 0.25} L 0 ${-s * 0.25} Z`} fill="#9c2a22" stroke="#000" strokeWidth={1.2} />
+      </g>
       {fleet && <text x={-s * 0.55} y={-s * 0.45} fontSize={s * 0.55} fill="#f4ead2">☠</text>}
     </g>
   );
@@ -135,6 +144,8 @@ function FortSeat({ fort, landing, owner, lairs }: { fort: VertexId; landing: Ve
   const l = vertexPos(landing);
   const fortArt = useSprite('fort');
   const flagArt = useSprite('landing');
+  const fort3d = use3D(lairs > 0 ? { model: 'fort', x: f.x, y: f.y } : null);
+  const flag3d = use3D({ model: 'landing', x: l.x, y: l.y, owner });
   const fw = SIZE * 0.62;
   const lw = SIZE * 0.46;
   return (
@@ -142,7 +153,9 @@ function FortSeat({ fort, landing, owner, lairs }: { fort: VertexId; landing: Ve
       {lairs > 0 &&
         (fortArt ? (
           <g transform={`translate(${f.x} ${f.y})`} style={SHADOW}>
-            <Sprite name="fort" x={-fw / 2} y={-fw * 0.62} width={fw} height={fw} />
+            <g className={fort3d ? 'in-3d' : undefined}>
+              <Sprite name="fort" x={-fw / 2} y={-fw * 0.62} width={fw} height={fw} />
+            </g>
             <circle cx={fw * 0.34} cy={-fw * 0.42} r={SIZE * 0.13} fill="#3b2f2f" stroke={playerColor(owner)} strokeWidth={2.5} />
             <text x={fw * 0.34} y={-fw * 0.42 + SIZE * 0.06} textAnchor="middle" fontSize={SIZE * 0.17} fill="#f4ead2" fontWeight={700}>
               {lairs}
@@ -150,18 +163,18 @@ function FortSeat({ fort, landing, owner, lairs }: { fort: VertexId; landing: Ve
           </g>
         ) : (
           <g transform={`translate(${f.x} ${f.y})`}>
-            <rect x={-SIZE * 0.24} y={-SIZE * 0.24} width={SIZE * 0.48} height={SIZE * 0.4} fill="#3b2f2f" stroke={playerColor(owner)} strokeWidth={3} />
+            <rect className={fort3d ? 'in-3d' : undefined} x={-SIZE * 0.24} y={-SIZE * 0.24} width={SIZE * 0.48} height={SIZE * 0.4} fill="#3b2f2f" stroke={playerColor(owner)} strokeWidth={3} />
             <text y={SIZE * 0.08} textAnchor="middle" fontSize={SIZE * 0.26} fill="#f4ead2" fontWeight={700}>
               {lairs}
             </text>
           </g>
         ))}
       {flagArt ? (
-        <g transform={`translate(${l.x} ${l.y})`} style={SHADOW}>
+        <g transform={`translate(${l.x} ${l.y})`} style={SHADOW} className={flag3d ? 'in-3d' : undefined}>
           <Sprite name="landing" x={-lw / 2} y={-lw * 0.9} width={lw} height={lw} owner={owner} />
         </g>
       ) : (
-        <path d={`M ${l.x} ${l.y} l 0 ${-SIZE * 0.42} l ${SIZE * 0.26} ${SIZE * 0.09} l ${-SIZE * 0.26} ${SIZE * 0.09}`} fill={playerColor(owner)} stroke="var(--ink)" strokeWidth={1.2} />
+        <path className={flag3d ? 'in-3d' : undefined} d={`M ${l.x} ${l.y} l 0 ${-SIZE * 0.42} l ${SIZE * 0.26} ${SIZE * 0.09} l ${-SIZE * 0.26} ${SIZE * 0.09}`} fill={playerColor(owner)} stroke="var(--ink)" strokeWidth={1.2} />
       )}
     </g>
   );

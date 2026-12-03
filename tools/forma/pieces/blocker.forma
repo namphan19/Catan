@@ -1,0 +1,17 @@
+# The blocker (robber): a hooded pawn, as the 2D sprite. One solid of revolution (flared foot,
+# tapering cloak) with a round head, all one dark neutral colour; K times
+# its natural size, as tall as the 2D figure.
+K = 1.2
+FR = 0.165
+FH = 0.05
+BR = 0.13
+NR = 0.07
+NZ = 0.47
+HR = 0.105
+HZ = 0.56
+b = 0.012
+_body = revolve([(FR - b, 0), (FR, b), (FR, FH - b), (FR - b, FH), (BR, FH + 0.02), (NR, NZ), (0, NZ)], segs=48)
+blocker = _body | add(sphere(HR) | move(0, 0, HZ))
+  | smooth(angle=40)
+  | scale(K, K, K)
+  | mat("robber", color=(0.035, 0.035, 0.04), roughness=0.6)
