@@ -71,6 +71,8 @@ test('hint marks open a spot menu; H toggles them; hovering a number inspects it
 
 test('a click near (not on) a lit edge builds the road there; R arms the road', async ({ page }) => {
   const errors = captureErrors(page);
+  // The point beside the edge is found with getScreenCTM, which ignores the 3D board's tilt: flat board.
+  await page.addInitScript(() => localStorage.setItem('boschtan.pieces3d', '0'));
   await load(page, 'strongholds-warden.json');
   const before = await roads(page, 'p2');
   await page.keyboard.press('r');
