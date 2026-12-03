@@ -1,6 +1,6 @@
 // Where a board point lands on screen, and back (PO 2026-12-03: the 3D board can be turned all the
 // way round and tilted). The board stays the 2D SVG: in 3D the two SVG layers are tilted and turned
-// with a CSS transform (`rotateX(tilt) rotateZ(spin)` under the wrap's `perspective`), so the
+// with a CSS transform (`rotateX(tilt) rotateZ(spin) scale(zoom)` under the wrap's `perspective`), so the
 // browser draws and hit-tests them in perspective; the 3D pieces' camera (pieces3d) uses the same
 // numbers. getScreenCTM ignores CSS 3D transforms, so every pointer -> board conversion goes
 // through here instead. With spin = tilt = 0 (the 2D board) all of this is the plain viewBox fit.
@@ -43,6 +43,8 @@ export interface BoardView extends Box {
   /** Degrees: the turn of the board (clockwise) and its tilt away from the viewer (0 = from straight above). */
   spin: number;
   tilt: number;
+  /** Scale of the 3D board about its centre (the tilt makes it look shorter); 1 for the flat board. */
+  zoom: number;
 }
 
 export interface Fit {
@@ -79,8 +81,8 @@ export function rotation(spin: number, tilt: number): number[] {
 export function localTo3D(v: BoardView, u: number, w: number): [number, number, number] {
   const r = rotation(v.spin, v.tilt);
   const [cx, cy] = centre(v);
-  const x = u - v.bw / 2;
-  const y = w - v.bh / 2;
+  const x = (u - v.bw / 2) * v.zoom;
+  const y = (w - v.bh / 2) * v.zoom;
   return [cx + r[0] * x + r[1] * y, cy + r[3] * x + r[4] * y, r[6] * x + r[7] * y];
 }
 
@@ -120,7 +122,7 @@ export function screenToLocal(v: BoardView, sx: number, sy: number): [number, nu
   // Back to the untilted plane: the transpose of r.
   const u = r[0] * X + r[3] * Y + r[6] * Z;
   const w = r[1] * X + r[4] * Y + r[7] * Z;
-  return [u + v.bw / 2, w + v.bh / 2];
+  return [u / v.zoom + v.bw / 2, w / v.zoom + v.bh / 2];
 }
 
 /** Screen px -> view units (independent of `tf`: the anchor for pans and zooms). */
@@ -146,7 +148,7 @@ export function screenToBoard(v: BoardView, sx: number, sy: number): { x: number
 }
 
 /** The CSS transform of the SVG layers for this view (none for the flat 2D board). */
-export function cssTransform(spin: number, tilt: number): string | undefined {
-  if (!spin && !tilt) return undefined;
-  return `rotateX(${tilt}deg) rotateZ(${spin}deg)`;
+export function cssTransform(spin: number, tilt: number, zoom: number): string | undefined {
+  if (!spin && !tilt && zoom === 1) return undefined;
+  return `rotateX(${tilt}deg) rotateZ(${spin}deg) scale(${zoom})`;
 }

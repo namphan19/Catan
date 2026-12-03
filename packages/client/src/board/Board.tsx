@@ -134,6 +134,8 @@ const TILT_MAX = 62;
 /** Turn per button press, and per px of a mouse drag (degrees). */
 const SPIN_STEP = 45;
 const ORBIT_PER_PX = 0.35;
+/** The 3D board is drawn this much larger: tilted, it would look shorter than the flat board. */
+const ZOOM_3D = 1.2;
 const clampTilt = (t: number) => Math.min(TILT_MAX, Math.max(TILT_MIN, t));
 
 interface Inspect {
@@ -220,6 +222,7 @@ export function Board({
   const [orbit, setOrbit] = useState({ spin: 0, tilt: TILT_DEFAULT });
   const spin = view3d ? orbit.spin : 0;
   const tilt = view3d ? orbit.tilt : 0;
+  const zoom3 = view3d ? ZOOM_3D : 1;
   const orbitRef = useRef(orbit);
   orbitRef.current = orbit;
   // Layout boxes of the wrap and the SVG layers in it (the HUD insets the SVG box), untransformed.
@@ -246,7 +249,7 @@ export function Board({
     ro.observe(svg);
     return () => ro.disconnect();
   }, []);
-  const view: View3D | null = useMemo(() => (box && box.bw ? { ...box, ext, tf, spin, tilt } : null), [box, ext, tf, spin, tilt]);
+  const view: View3D | null = useMemo(() => (box && box.bw ? { ...box, ext, tf, spin, tilt, zoom: zoom3 } : null), [box, ext, tf, spin, tilt, zoom3]);
   const viewRef = useRef(view);
   viewRef.current = view;
   /** The board view right now. */
@@ -800,7 +803,7 @@ export function Board({
             className={`board-svg-base${focusOwner ? ' focusing' : ''}`}
             viewBox={`${ext.x} ${ext.y} ${ext.w} ${ext.h}`}
             aria-hidden="true"
-            style={{ transform: cssTransform(spin, tilt) }}
+            style={{ transform: cssTransform(spin, tilt, zoom3) }}
           >
             <defs>
               <pattern id="seaPat" width={seaTile} height={seaTile} patternUnits="userSpaceOnUse">
@@ -855,7 +858,7 @@ export function Board({
             ref={svgRef}
             className={`board-svg${focusOwner ? ' focusing' : ''}`}
             viewBox={`${ext.x} ${ext.y} ${ext.w} ${ext.h}`}
-            style={{ transform: cssTransform(spin, tilt) }}
+            style={{ transform: cssTransform(spin, tilt, zoom3) }}
             role="application"
             aria-label={t('appTitle')}
             onPointerDown={onPointerDown}

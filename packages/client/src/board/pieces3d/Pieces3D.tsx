@@ -366,7 +366,7 @@ class PieceScene {
     this.by.set(r[1], -r[4], r[7]);
     this.bn.set(r[2], -r[5], r[8]);
     this.boardQ.setFromRotationMatrix(this.basis.makeBasis(this.bx, this.bn, this.by));
-    const k = Math.min(v.bw / v.ext.w, v.bh / v.ext.h) * v.tf.s; // px per board unit on the plane
+    const k = Math.min(v.bw / v.ext.w, v.bh / v.ext.h) * v.tf.s * v.zoom; // px per board unit on the plane
     const scale = SIZE * k;
     let moving = false;
     for (const pl of this.placed.values()) {
