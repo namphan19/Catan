@@ -113,9 +113,9 @@ test('terrain board: tiles, water and props in 3D; the menu switches to the ligh
   // Props stand on the land tiles (some step aside for the pieces).
   await expect.poll(async () => Number(await terrain.getAttribute('data-props'))).toBeGreaterThan(30);
   // The SVG drops its own tile art and sea, keeps the number tokens.
-  const art = await page.locator('.board-svg-base .hex-art').evaluateAll((els) => els.map((e) => getComputedStyle(e).display));
+  const art = await page.locator('.board-svg-base .hex-art').evaluateAll((els) => els.map((e) => getComputedStyle(e).visibility));
   expect(art.length).toBeGreaterThan(0);
-  expect(new Set(art)).toEqual(new Set(['none']));
+  expect(new Set(art)).toEqual(new Set(['hidden']));
   await expect(page.locator('.board-svg-base .token-disc').first()).toBeVisible();
   await clearHover(page);
   await page.waitForTimeout(500);

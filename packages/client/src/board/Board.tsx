@@ -289,9 +289,14 @@ export function Board({
       }
     return [...ring.values()];
   }, [board]);
-  // How much larger the tilted board is drawn: ZOOM_3D, or less where the sea frame would not fit
-  // the screen at the default tilt (phones: the harbors on the left and right were cut off).
-  const zoom3 = useMemo(() => (view3d && box ? fitZoom3D(box, ext, seaRing) : 1), [view3d, box, ext, seaRing]);
+  // How much larger the tilted board is drawn: ZOOM_3D, or less where the map and its harbor
+  // medallions would not fit the screen at the default tilt (phones: the harbors on the left and
+  // right were cut off). The rest of the sea frame is water and may run off the screen.
+  const zoom3 = useMemo(() => {
+    if (!view3d || !box) return 1;
+    const harbors = board.harbors.map((hb) => harborTileCentre(graph, hb.edge, isLand));
+    return fitZoom3D(box, ext, board.hexes, harbors);
+  }, [view3d, box, ext, board, graph, isLand]);
   const view: View3D | null = useMemo(() => (box && box.bw ? { ...box, ext, tf, spin, tilt, zoom: zoom3 } : null), [box, ext, tf, spin, tilt, zoom3]);
   const orient = useMemo<Orient>(() => ({ spin, tilt }), [spin, tilt]);
   const viewRef = useRef(view);
@@ -1094,13 +1099,17 @@ function SpinIcon({ mirror = false }: { mirror?: boolean }) {
 }
 
 /** fitZoom for the 3D board: the sea frame's outer corners must stay on screen at the default tilt. */
-function fitZoom3D(box: Box, ext: BoardView['ext'], ring: readonly { q: number; r: number }[]): number {
+/** Zoom of the 3D board that keeps every hex of the map and every harbor medallion on the screen. */
+function fitZoom3D(box: Box, ext: BoardView['ext'], hexes: readonly { q: number; r: number }[], harbors: readonly { x: number; y: number }[]): number {
   const pts: [number, number][] = [];
-  for (const h of ring)
+  for (const h of hexes)
     for (const pair of hexPoints(h.q, h.r).split(' ')) {
       const [x, y] = pair.split(',').map(Number);
       pts.push([x, y]);
     }
+  // A medallion (radius 0.4 hex, drawn upright: a little taller on the tilted board).
+  const m = SIZE * 0.5;
+  for (const c of harbors) pts.push([c.x - m, c.y - m], [c.x + m, c.y - m], [c.x - m, c.y + m], [c.x + m, c.y + m]);
   return fitZoom(box, ext, pts, TILT_DEFAULT, ZOOM_3D);
 }
 

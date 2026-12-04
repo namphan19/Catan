@@ -541,9 +541,12 @@ button {
 }
 .board-wrap-terrain .board-svg-base .board-sea,
 .board-wrap-terrain .board-svg-base .board-bed,
-.board-wrap-terrain .board-svg-base .sea-tile,
-.board-wrap-terrain .board-svg-base .hex-art {
+.board-wrap-terrain .board-svg-base .sea-tile {
   display: none;
+}
+/* The tile art is not painted, but keeps its box (the tile's size and place on the screen). */
+.board-wrap-terrain .board-svg-base .hex-art {
+  visibility: hidden;
 }
 
 /* 3D board: haze towards the horizon (docs/research/3D_MAP_SURVEY.md, A5). Screen-space, over the
