@@ -41,8 +41,9 @@ import { art2dUrl, useAssets } from './assets';
 import { hexAt, isCoarsePointer, nearestSpot, snapRadiusPx, spotsBox, swallowNextClick } from './interact';
 import { useI18n } from '../i18n';
 import { GameIcon } from '../ui/GameIcon';
-import { readPieces3D, writePieces3D } from './pieces3d/mode';
+import { readPieces3D, SEA_LEVEL, useDetail3D, writePieces3D } from './pieces3d/mode';
 import type { Pieces3DStatus, View3D } from './pieces3d/Pieces3D';
+import type { TerrainStatus } from './pieces3d/Terrain3D';
 import { cssTransform, fitZoom, PERSPECTIVE, screenToBoard, screenToView, type BoardView, type Box, type Tf } from './projection';
 import { OrientContext, type Orient } from './orient';
 import { Pieces3DContext, Pieces3DStore } from './pieces3d/registry';
@@ -50,6 +51,7 @@ import './interact.css';
 
 // three.js + the models load only when the 3D pieces are on (own chunk).
 const Pieces3D = lazy(() => import('./pieces3d/Pieces3D'));
+const Terrain3D = lazy(() => import('./pieces3d/Terrain3D'));
 
 /** A piece being dragged to one of `targets` (board spot ids). */
 export interface DragOpts {
@@ -225,6 +227,22 @@ export function Board({
   const [p3dStatus, setP3dStatus] = useState<Pieces3DStatus | 'loading'>('loading');
   const show3d = p3dOn && p3dStatus === 'ready';
   const view3d = p3dOn && p3dStatus !== 'failed';
+  // The terrain board (docs/research/3D_MAP_SURVEY.md, phase 2): the island itself in 3D under the
+  // base SVG, which then drops its own sea and tile art. "lite" detail (menu), a failed WebGL layer
+  // or a device too slow for it keeps the tilted 2D art.
+  const detail = useDetail3D();
+  const [terrainStatus, setTerrainStatus] = useState<TerrainStatus | 'loading'>('loading');
+  const terrainOn = view3d && detail === 'full' && terrainStatus !== 'failed';
+  const terrainShown = terrainOn && terrainStatus === 'ready';
+  const [motionOk] = useState(() => !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches);
+  // A device that cannot keep the water moving smoothly gets calm water (for the rest of the visit).
+  const [calm, setCalm] = useState(false);
+  const onTerrainStatus = useCallback((st: TerrainStatus) => (st === 'slow' ? setCalm(true) : setTerrainStatus(st)), []);
+  // Off (2D or lite) starts the terrain afresh next time; a device found too slow stays on lite
+  // until the detail is chosen again.
+  useEffect(() => {
+    if (!view3d || detail !== 'full') setTerrainStatus((st) => (st === 'failed' ? st : 'loading'));
+  }, [view3d, detail]);
   const [orbit, setOrbit] = useState({ spin: homeSpin, tilt: TILT_DEFAULT });
   const spin = view3d ? orbit.spin : 0;
   const tilt = view3d ? orbit.tilt : 0;
@@ -809,11 +827,17 @@ export function Board({
       <OrientContext.Provider value={orient}>
       <Pieces3DContext.Provider value={p3dCtx}>
         <div
-          className={`board-wrap${view3d ? ' board-wrap-3d' : ''}`}
+          className={`board-wrap${view3d ? ' board-wrap-3d' : ''}${terrainShown ? ' board-wrap-terrain' : ''}`}
           ref={wrapRef}
           style={view3d ? { perspective: `${PERSPECTIVE}px` } : undefined}
+          data-detail={view3d ? (terrainShown ? 'full' : 'lite') : undefined}
         >
           {focusOwner && <style>{focusCss(focusOwner)}</style>}
+          {terrainOn && view && (
+            <Suspense fallback={null}>
+              <Terrain3D hexes={board.hexes} ring={seaRing} view={view} animate={motionOk && !calm} onStatus={onTerrainStatus} />
+            </Suspense>
+          )}
           {/* Two SVG layers with the same viewBox and transform: the board itself below, the pieces,
               highlights and click targets above, so the 3D pieces' canvas can sit in between. */}
           <svg
@@ -872,6 +896,7 @@ export function Board({
                 focusOwner={focusOwner}
                 onStatus={setP3dStatus}
                 shadows
+                seaLevel={terrainShown ? SEA_LEVEL : 0}
               />
             </Suspense>
           )}
@@ -990,7 +1015,7 @@ export function Board({
           </svg>
           {ghostLayerOn && view && (
             <Suspense fallback={null}>
-              <Pieces3D store={ghostStore} view={view} onStatus={setGhostLayer} className="board-3d-ghost" />
+              <Pieces3D store={ghostStore} view={view} onStatus={setGhostLayer} className="board-3d-ghost" seaLevel={terrainShown ? SEA_LEVEL : 0} />
             </Suspense>
           )}
           {inspect && renderInspect && (

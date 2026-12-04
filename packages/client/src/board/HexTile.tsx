@@ -54,7 +54,7 @@ function LandTile({ hex, producing }: { hex: Hex; producing?: boolean }) {
       <g transform={shrink}>
         {path ? (
           <>
-            <g transform={flip ? `translate(${2 * c.x} 0) scale(-1 1)` : undefined}>
+            <g className="hex-art" transform={flip ? `translate(${2 * c.x} 0) scale(-1 1)` : undefined}>
               <image
                 href={path}
                 x={c.x - w / 2}
@@ -69,7 +69,7 @@ function LandTile({ hex, producing }: { hex: Hex; producing?: boolean }) {
             </g>
           </>
         ) : (
-          <>
+          <g className="hex-art">
             <polygon
               points={hexPoints(hex.q, hex.r)}
               fill={TERRAIN_COLORS[hex.terrain] ?? 'var(--waste)'}
@@ -91,7 +91,7 @@ function LandTile({ hex, producing }: { hex: Hex; producing?: boolean }) {
                 {PLACEHOLDER_GLYPH[hex.terrain]}
               </text>
             )}
-          </>
+          </g>
         )}
         {producing && <polygon className="hex-produced" points={hexPoints(hex.q, hex.r)} />}
       </g>

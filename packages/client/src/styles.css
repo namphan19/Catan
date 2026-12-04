@@ -525,6 +525,27 @@ button {
   );
 }
 
+/* The terrain board (board/pieces3d/Terrain3D): the island in 3D in its own canvas under the base
+   SVG, which then keeps only what lies on the land (tokens, harbors, ground marks, pulses) and
+   drops its own sea and tile art. */
+.board-terrain {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  pointer-events: none;
+}
+.board-wrap-terrain .board-svg-base {
+  background: transparent;
+}
+.board-wrap-terrain .board-svg-base .board-sea,
+.board-wrap-terrain .board-svg-base .board-bed,
+.board-wrap-terrain .board-svg-base .sea-tile,
+.board-wrap-terrain .board-svg-base .hex-art {
+  display: none;
+}
+
 /* 3D board: haze towards the horizon (docs/research/3D_MAP_SURVEY.md, A5). Screen-space, over the
    tilted sea and tiles but under the pieces; its opacity follows the tilt (Board). */
 .board-horizon {
