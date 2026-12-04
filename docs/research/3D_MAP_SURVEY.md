@@ -200,6 +200,14 @@ giảm còn khoảng 5 nghìn tam giác bằng glTF-Transform và meshoptimizer,
 chân xám đậm), rồi đưa về cùng cỡ với đạo cụ Forma. Kết quả nằm ở `models/props/tripo/sheep.glb` (138 KB),
 xem trong game bằng `?props=tripo`. Ảnh so sánh: `docs/research/3d-map/07-sheep-forma-vs-tripo.jpg`.
 
+Sau đó PO gửi bản GLB có texture: 5 triệu tam giác, 139 MB, gồm ảnh màu, normal map và roughness. Em thử
+nguyên bản, không giảm tam giác (`?props=tripo-full`). File này không đưa vào git vì GitHub chặn file trên 100 MB;
+muốn thử thì chép nó vào `models/props/tripo-full/sheep.glb`. Đo trên máy ảo không có GPU: bộ nhớ JS lên 441 MB,
+mỗi khung hình mất tới 8 giây, trang gần như đơ (bản Forma chỉ 14 MB và khoảng 6 khung/giây trên cùng máy).
+Bản giảm còn 10 nghìn tam giác vẫn giữ texture và normal map (`?props=tripo-tex`, 1,7 MB, tốc độ như Forma).
+Nhìn trong bàn, bản này không khác bản nguyên bản. Cái làm con cừu đẹp hơn là texture, không phải số tam giác.
+Ảnh: `docs/research/3d-map/08-sheep-tripo-full.jpg`.
+
 Chưa làm, để lần sau:
 - Token và cảng 3D (đồng xu, phao nổi), khung bàn gỗ. Hiện token vẫn là SVG nằm trên địa hình, như vậy
   chữ luôn nét và không bị đạo cụ che.

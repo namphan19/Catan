@@ -153,23 +153,43 @@ export interface PropPart {
 const loaded = new Map<PropName, Promise<PropPart[] | null>>();
 
 /**
- * Trial (PO 2026-12-04): props modelled by Tripo from a generated image instead of Forma, in
- * models/props/tripo/ (vertex-coloured, smooth). `?props=tripo` in the URL draws those that exist.
+ * Trial (PO 2026-12-04): props modelled by Tripo from a generated image instead of Forma.
+ * `?props=tripo`: models/props/tripo/ (simplified, painted by us); `?props=tripo-tex`:
+ * models/props/tripo-tex/ (Tripo's textured model simplified to ~10k triangles, its texture kept);
+ * `?props=tripo-full`: models/props/tripo-full/ (Tripo's textured model untouched: millions of
+ * triangles, 140 MB, kept out of git: copy it there by hand to try).
+ * A Tripo model comes in its own size: it is brought to the Forma prop's length (TRIPO_LEN, hex
+ * radii) and stood on the ground.
  */
-const TRIPO: ReadonlySet<PropName> = new Set(['sheep']);
-const useTripo = (name: PropName): boolean => {
+const TRIPO_LEN: Partial<Record<PropName, number>> = { sheep: 0.13 };
+function tripoDir(name: PropName): string | null {
   try {
-    return TRIPO.has(name) && new URLSearchParams(window.location.search).get('props') === 'tripo';
+    const v = new URLSearchParams(window.location.search).get('props');
+    return TRIPO_LEN[name] && (v === 'tripo' || v === 'tripo-tex' || v === 'tripo-full') ? v : null;
   } catch {
-    return false;
+    return null;
   }
-};
+}
+
+/** Matrix that centres the parts on the ground point, base on the ground, `len` long. */
+function normalise(parts: PropPart[], len: number): THREE.Matrix4 {
+  const box = new THREE.Box3();
+  for (const p of parts) {
+    p.geometry.computeBoundingBox();
+    box.union(p.geometry.boundingBox!.clone().applyMatrix4(p.matrix));
+  }
+  const size = box.getSize(new THREE.Vector3());
+  const k = len / Math.max(size.x, size.z);
+  const c = box.getCenter(new THREE.Vector3());
+  return new THREE.Matrix4().makeScale(k, k, k).multiply(new THREE.Matrix4().makeTranslation(-c.x, -box.min.y, -c.z));
+}
 
 /** The parts of a prop model (cached; null when it cannot load: the board then goes without it). */
 export function loadProp(name: PropName): Promise<PropPart[] | null> {
   let p = loaded.get(name);
   if (!p) {
-    const url = useTripo(name) ? `/assets/models/props/tripo/${name}.glb` : `/assets/models/props/${name}.glb`;
+    const dir = tripoDir(name);
+    const url = dir ? `/assets/models/props/${dir}/${name}.glb` : `/assets/models/props/${name}.glb`;
     p = new GLTFLoader().loadAsync(url).then(
       (gltf) => {
         const parts: PropPart[] = [];
@@ -186,11 +206,16 @@ export function loadProp(name: PropName): Promise<PropPart[] | null> {
           const material = new THREE.MeshLambertMaterial({
             color: std.color ?? 0xffffff,
             map: std.map ?? null,
+            normalMap: std.normalMap ?? undefined,
             vertexColors: !!mesh.geometry.getAttribute('color'),
             flatShading: !painted,
           });
           parts.push({ geometry: mesh.geometry, material, matrix: mesh.matrixWorld.clone() });
         });
+        if (dir) {
+          const n = normalise(parts, TRIPO_LEN[name]!);
+          for (const part of parts) part.matrix.premultiply(n);
+        }
         return parts;
       },
       () => {
