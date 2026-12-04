@@ -13,7 +13,7 @@ turned into `.glb` files here, and drawn in the game by three.js
 | `pieces/blocker.forma` | blocker (robber) | dark pawn: flared foot, tapering cloak, round head |
 | `pieces/warden.forma` | Strongholds warden | great helm (steel, dark T visor) on a round base, plume; base and plume in the owner's colour. Parts `only_r2` (gold band) / `only_r3` (gold crown) mark the rank |
 | `pieces/rampart.forma` | Strongholds rampart | crenellated wall (four merlons), set in front of its city |
-| `pieces/capital.forma` | Strongholds capital | small gold pawn, standing on its city's ridge |
+| `pieces/capital.forma` | Strongholds capital | the PO's metropolis (an H-shaped gate: two pillars with pyramid roofs, a bridge, an opening under it), every edge rounded with the city's radius (each pillar a loft of rounded rectangles), standing across its city's low wing: the wing runs through the opening, a pillar in front of it and one behind (the rampart moves out in front of the gate). All in the track's colour (`only_commerce`, `only_council`, `only_learning`). Modelled in the city's frame, drawn at the city's spot |
 | `pieces/toppled.forma` | Strongholds toppled city | three wooden blocks, two side by side and one on top |
 | `pieces/caravan.forma` | Strongholds caravan | covered cart: body and wheels in the owner's colour, cream canvas hood |
 | `pieces/cog.forma` | Tidelands cog / warship | lens-shaped hull in the owner's colour, mast, square sail across; part `only_war` (stern castle) makes it a warship |

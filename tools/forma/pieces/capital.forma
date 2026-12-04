@@ -1,12 +1,58 @@
-# Capital (Strongholds): a small gold pawn that stands on the ridge of its city's tall block
-# (placed there by the game: use3D `at`, strongholds/BoardExtras); K times its natural size.
-# Solid of revolution: foot, column, dome, knob.
-K = 1.3
-R = 0.06
-H = 0.2
-b = 0.01
-_body = revolve([(R + 0.012 - b, 0), (R + 0.012, b), (R + 0.012, 0.03), (R, 0.04), (R, H), (R * 0.7, H + 0.045), (R * 0.3, H + 0.07), (0, H + 0.075)], segs=40)
-capital = _body | add(sphere(0.028) | move(0, 0, H + 0.09))
+# Capital (Strongholds): the PO's metropolis (2026-12-04: an H-shaped gate, two square pillars
+# with pointed pyramid roofs joined by a bridge, an opening under it), smoothed and fitted to the
+# city: the gate stands across the city's low wing (PO: "bắc ngang qua phần thấp hơn").
+# The city (city.forma): tall block x -0.25 to -0.05, walls 0.38 and ridge 0.47 high; low wing
+# x -0.05 to 0.25, 0.20 high; 0.30 deep. The wing runs through the opening (OW wide, OH high: the
+# wing's depth and height plus a little room), the bridge rests on it, a pillar stands in front of
+# it and one behind (the rampart moves out in front of the gate, strongholds/BoardExtras); the gate
+# is T thick (the PO's model's thickness less 15%, PO), centred on the wing at XC, so the wing's
+# ends show on both sides. Pillars as wide as the tall block, the bridge's top at its eaves.
+# Every edge rounded with the city's radius b: each pillar is one loft of rounded rectangles (the
+# foot, the wall, the eave and the roof tip each rounded with radius b in the front profile, the
+# roof hips rounded too); the bridge is a prism with rounded rims, set back s from the pillars'
+# faces (no coplanar faces in the union).
+# Built facing -Y (the H in the x-z plane, T along y), then turned a quarter round onto the wing.
+# One colour, the track's (the event die's: commerce ochre, council slate, learning green): one
+# part per track (only_<track>: the game shows the one of the capital's track). The model shares
+# the city's origin; the game draws it at the city's spot.
+# Units: 1.0 = one hex radius; Z up, -Y faces the viewer.
+b = 0.022
+s = 0.015
+XC = 0.10
+T = 0.255
+OW = 0.32
+OH = 0.206
+# Pillars p wide (across the wing), shoulders SH (the eaves), roof tips TIP.
+p = 0.20
+SH = 0.38
+TIP = 0.58
+a = p / 2
+c = T / 2
+XP = OW / 2 + a
+# The rounded front profile of a pillar: the roof slope m (rise / run); the eave rounded about
+# (a - b, SHc), the roof tip about (0, ZA); al = the slope's normal angle (degrees).
+m = (TIP - SH) / a
+q = sqrt(1 + 1 / (m * m))
+SHc = SH + m * b * (1 - q)
+ZA = TIP - m * b * q
+al = deg(atan(1 / m))
+# A section of a pillar at height z: its footprint (a x c, corners rounded b) scaled by k. The
+# footprint is listed by the outward normal's angle (48 steps): sgn() moves the corners' centres.
+def sgn(v) = (abs(v * 1000000 + 1) - abs(v * 1000000 - 1)) / 2
+def ring(z, k) = (z, [(k * (sgn(cos(rad(7.5 * i))) * (a - b) + b * cos(rad(7.5 * i))), k * (sgn(sin(rad(7.5 * i))) * (c - b) + b * sin(rad(7.5 * i)))) for i in range(48)])
+def foot(t) = ring(b + b * sin(rad(t)), 1 - (b - b * cos(rad(t))) / a)
+def eave(t) = ring(SHc + b * sin(rad(t)), 1 - (b - b * cos(rad(t))) / a)
+def tip(t) = ring(ZA + b * sin(rad(t)), b * cos(rad(t)) / a)
+_pillar = loft([foot(-90), foot(-60), foot(-30), foot(0), eave(0), eave(al / 2), eave(al), tip(al), tip(al + (85 - al) / 3), tip(al + 2 * (85 - al) / 3), tip(85)], segs=128)
+# The bridge: from pillar to pillar (its ends inside them), its top BT on the shoulders (just
+# above the eaves' rounding, where it meets the roofs cleanly; flush with them the union fails).
+BT = SH + 0.012
+_bridge = extrude2d([(-XP, OH), (XP, OH), (XP, BT), (-XP, BT)], -(c - s), c - s)
+  | bevel(top_rim, b, segs=3) | bevel(bottom_rim, b, segs=3)
+  | rot(90, 0, 0)
+_gate = _pillar | move(-XP, 0, 0) | add(_pillar | move(XP, 0, 0)) | add(_bridge)
+  | rot(0, 0, 90) | move(XC, 0, 0)
   | smooth(angle=40)
-  | scale(K, K, K)
-  | mat("gold", color=(0.72, 0.42, 0.05), roughness=0.35)
+only_commerce = _gate | mat("commerce", color=(0.49, 0.24, 0.024), roughness=0.55)
+only_council = _gate | mat("council", color=(0.11, 0.17, 0.24), roughness=0.55)
+only_learning = _gate | mat("learning", color=(0.074, 0.2, 0.066), roughness=0.55)

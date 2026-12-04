@@ -40,7 +40,7 @@ export interface Piece3D {
   angle?: number;
   /** Variant: the model's parts named only_<tag> show only for this tag (warden rank "r2", "r3"; cog "war"). */
   tag?: string;
-  /** Shift in model units (x right, y away from the viewer, z up), turned with the model: for a piece set on or beside another one at the same spot (capital, rampart). */
+  /** Shift in model units (x right, y away from the viewer, z up), turned with the model: for a piece set on or beside another one at the same spot (rampart). */
   at?: readonly [number, number, number];
   /** Highlands: a building of a tribe in decline (faded colours; the 2D vines stay on top). */
   ruin?: boolean;

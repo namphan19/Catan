@@ -215,6 +215,17 @@ map và roughness vì đạo cụ vẽ bằng vật liệu Lambert), đặt đ�
 còn 130–185 KB. Quy trình và các prompt ở `tools/art/README.md`. Muốn so với bản
 Forma cũ thì mở game với `?props=forma`. Ảnh so sánh: `docs/research/3d-map/09-props-forma-vs-tripo.jpg` và `10-bricks-forma-vs-tripo.jpg`.
 
+Kinh đô mới (PO 2026-12-04, theo file `metropolis.glb` PO gửi): kinh đô không còn là con tốt vàng đứng trên nóc
+thành phố, mà là một cái cổng hình chữ H úp lên thành phố: hai trụ vuông mái chóp nhọn, nối bằng một cây cầu, bên
+dưới là lối đi. Dựng lại bằng Forma cho mượt: mọi cạnh bo tròn cùng bán kính với thành phố (cả cạnh chóp và đỉnh
+chóp), mỗi trụ là một khối loft từ các hình chữ nhật bo góc. Cổng bắc ngang qua cánh thấp của thành phố (PO): cánh
+thấp chui qua lối đi vừa khít, cầu tựa lên nó, một trụ đứng trước và một trụ đứng sau; khối nhà cao vẫn lộ ra nên
+thấy màu người chơi. Trụ rộng bằng khối nhà cao, mặt cầu ngang mái hiên nhà cao; cổng mỏng hơn file gốc 15% (PO),
+hai đầu cánh thấp ló ra hai bên. Khi thành phố có cả tường thành thì tường thành dời ra đứng trước cổng.
+Cả cổng theo màu nhánh (Thương mại vàng đất, Chính sự xám xanh, Học thuật xanh lá, như xúc xắc sự kiện). File:
+`tools/forma/pieces/capital.forma`; file gốc của PO để ngoài git ở `data/raw/metropolis/`. Ảnh: `docs/research/3d-map/11-capital.jpg`; e2e có thêm
+fixture `strongholds-capitals.json` (ván có 2 kinh đô) và ảnh `docs/qa/screenshots/pieces3d-capitals.png`.
+
 Chưa làm, để lần sau:
 - Token và cảng 3D (đồng xu, phao nổi), khung bàn gỗ. Hiện token vẫn là SVG nằm trên địa hình, như vậy
   chữ luôn nét và không bị đạo cụ che.
