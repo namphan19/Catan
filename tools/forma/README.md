@@ -13,7 +13,7 @@ turned into `.glb` files here, and drawn in the game by three.js
 | `pieces/blocker.forma` | blocker (robber) | dark pawn: flared foot, tapering cloak, round head |
 | `pieces/warden.forma` | Strongholds warden | great helm (steel, dark T visor) on a round base, plume; base and plume in the owner's colour. Parts `only_r2` (gold band) / `only_r3` (gold crown) mark the rank |
 | `pieces/rampart.forma` | Strongholds rampart | crenellated wall (four merlons), set in front of its city |
-| `pieces/capital.forma` | Strongholds capital | a fortress around the back of its city (PO sketch): a crenellated wall behind the tall block, rising above its roof, and a big round tower behind the low wing under a tall pointed roof; walls in the owner's colour, the roof in the track's colour (`only_commerce`, `only_council`, `only_learning`), gold finial. Modelled in the city's frame, drawn at the city's spot |
+| `pieces/capital.forma` | Strongholds capital | one block set down over its city (PO sketch): a crenellated cap on the tall block and a square tower over the low wing under a tall pointed roof, as deep as the city; walls in the owner's colour, the roof in the track's colour (`only_commerce`, `only_council`, `only_learning`), gold finial, dark windows. Modelled in the city's frame, drawn at the city's spot |
 | `pieces/toppled.forma` | Strongholds toppled city | three wooden blocks, two side by side and one on top |
 | `pieces/caravan.forma` | Strongholds caravan | covered cart: body and wheels in the owner's colour, cream canvas hood |
 | `pieces/cog.forma` | Tidelands cog / warship | lens-shaped hull in the owner's colour, mast, square sail across; part `only_war` (stern castle) makes it a warship |

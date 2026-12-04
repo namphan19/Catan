@@ -76,7 +76,7 @@ test('3D board: setup played on a turned board; the 3D button switches to the fl
 // and landing flags (Tidelands, Corsair Coves).
 for (const [file, shot, minimum, kinds] of [
   ['strongholds-warden.json', 'pieces3d-strongholds.png', 30, ['.sh-warden', '.sh-caravan', '.blocker']],
-  // Capitals (council, learning): a wall and a tower around the back of their cities.
+  // Capitals (council, learning): a castle block set down over their cities.
   ['strongholds-capitals.json', 'pieces3d-capitals.png', 30, ['.sh-capital', '.sh-rampart']],
   ['tidelands-corsairCoves.json', 'pieces3d-tidelands.png', 45, ['.tl-cog', '.tl-corsair']],
 ] as const) {

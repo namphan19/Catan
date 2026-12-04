@@ -154,8 +154,8 @@ function Capital({ v, track, owner }: { v: string; track: string; owner: string 
   const { t } = useI18n();
   const p = vertexPos(v);
   const painted = useSprite('capital');
-  // 3D: a fortress around the back of the city (a crenellated wall behind the tall block, a big
-  // tower behind the low wing, its roof in the track's colour), modelled in the city's own frame
+  // 3D: one block set down over the city (a crenellated cap on the tall block, a tall tower over
+  // the low wing, its roof in the track's colour), modelled in the city's own frame
   // (capital.forma), so it stands at the city's spot. Capitals are never pillaged: the city is
   // always there.
   const in3d = use3D({ model: 'capital', x: p.x, y: p.y, owner, tag: track, shadow: false });
