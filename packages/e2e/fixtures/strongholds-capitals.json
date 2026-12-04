@@ -1,0 +1,2727 @@
+{
+  "init": {
+    "seed": "e2e-capital-6",
+    "playerCount": 4,
+    "layout": "standard",
+    "rulesetIds": [
+      "base",
+      "strongholds"
+    ],
+    "vpToWin": 13,
+    "extraBuild": false,
+    "largeTableMode": "normal",
+    "firstPlayer": "p1"
+  },
+  "actions": [
+    {
+      "t": "placeSettlement",
+      "player": "p1",
+      "v": "v:0,0,S"
+    },
+    {
+      "t": "placeRoad",
+      "player": "p1",
+      "e": "e:-1,1,NE"
+    },
+    {
+      "t": "placeSettlement",
+      "player": "p2",
+      "v": "v:1,-1,S"
+    },
+    {
+      "t": "placeRoad",
+      "player": "p2",
+      "e": "e:0,0,NE"
+    },
+    {
+      "t": "placeSettlement",
+      "player": "p3",
+      "v": "v:3,-2,S"
+    },
+    {
+      "t": "placeRoad",
+      "player": "p3",
+      "e": "e:3,-1,W"
+    },
+    {
+      "t": "placeSettlement",
+      "player": "p4",
+      "v": "v:0,2,S"
+    },
+    {
+      "t": "placeRoad",
+      "player": "p4",
+      "e": "e:-1,3,NE"
+    },
+    {
+      "t": "placeSettlement",
+      "player": "p4",
+      "v": "v:-1,-1,S"
+    },
+    {
+      "t": "placeRoad",
+      "player": "p4",
+      "e": "e:-2,0,NE"
+    },
+    {
+      "t": "placeSettlement",
+      "player": "p3",
+      "v": "v:-2,2,N"
+    },
+    {
+      "t": "placeRoad",
+      "player": "p3",
+      "e": "e:-2,2,NE"
+    },
+    {
+      "t": "placeSettlement",
+      "player": "p2",
+      "v": "v:0,-1,N"
+    },
+    {
+      "t": "placeRoad",
+      "player": "p2",
+      "e": "e:0,-1,NE"
+    },
+    {
+      "t": "placeSettlement",
+      "player": "p1",
+      "v": "v:1,-1,N"
+    },
+    {
+      "t": "placeRoad",
+      "player": "p1",
+      "e": "e:1,-1,NE"
+    },
+    {
+      "t": "roll",
+      "player": "p1"
+    },
+    {
+      "t": "endTurn",
+      "player": "p1"
+    },
+    {
+      "t": "roll",
+      "player": "p2"
+    },
+    {
+      "t": "sh:improve",
+      "player": "p2",
+      "track": "council"
+    },
+    {
+      "t": "endTurn",
+      "player": "p2"
+    },
+    {
+      "t": "roll",
+      "player": "p3"
+    },
+    {
+      "t": "endTurn",
+      "player": "p3"
+    },
+    {
+      "t": "roll",
+      "player": "p4"
+    },
+    {
+      "t": "bankTrade",
+      "player": "p4",
+      "give": {
+        "grain": 3
+      },
+      "get": {
+        "stone": 1
+      }
+    },
+    {
+      "t": "placeRoad",
+      "player": "p4",
+      "e": "e:-1,3,NW"
+    },
+    {
+      "t": "endTurn",
+      "player": "p4"
+    },
+    {
+      "t": "roll",
+      "player": "p1"
+    },
+    {
+      "t": "sh:improve",
+      "player": "p1",
+      "track": "learning"
+    },
+    {
+      "t": "sh:recruit",
+      "player": "p1",
+      "v": "v:2,-2,S"
+    },
+    {
+      "t": "endTurn",
+      "player": "p1"
+    },
+    {
+      "t": "roll",
+      "player": "p2"
+    },
+    {
+      "t": "sh:recruit",
+      "player": "p2",
+      "v": "v:1,-2,S"
+    },
+    {
+      "t": "sh:play",
+      "player": "p2",
+      "card": "informant",
+      "target": "p1"
+    },
+    {
+      "t": "sh:activate",
+      "player": "p2",
+      "v": "v:1,-2,S"
+    },
+    {
+      "t": "endTurn",
+      "player": "p2"
+    },
+    {
+      "t": "roll",
+      "player": "p3"
+    },
+    {
+      "t": "endTurn",
+      "player": "p3"
+    },
+    {
+      "t": "roll",
+      "player": "p4"
+    },
+    {
+      "t": "bankTrade",
+      "player": "p4",
+      "give": {
+        "clay": 3
+      },
+      "get": {
+        "stone": 1
+      }
+    },
+    {
+      "t": "placeRoad",
+      "player": "p4",
+      "e": "e:0,2,W"
+    },
+    {
+      "t": "endTurn",
+      "player": "p4"
+    },
+    {
+      "t": "roll",
+      "player": "p1"
+    },
+    {
+      "t": "sh:activate",
+      "player": "p1",
+      "v": "v:2,-2,S"
+    },
+    {
+      "t": "endTurn",
+      "player": "p1"
+    },
+    {
+      "t": "roll",
+      "player": "p2"
+    },
+    {
+      "t": "bankTrade",
+      "player": "p2",
+      "give": {
+        "clay": 4
+      },
+      "get": {
+        "linen": 1
+      }
+    },
+    {
+      "t": "sh:improve",
+      "player": "p2",
+      "track": "commerce"
+    },
+    {
+      "t": "endTurn",
+      "player": "p2"
+    },
+    {
+      "t": "roll",
+      "player": "p3"
+    },
+    {
+      "t": "endTurn",
+      "player": "p3"
+    },
+    {
+      "t": "roll",
+      "player": "p4"
+    },
+    {
+      "t": "discard",
+      "player": "p2",
+      "bag": {
+        "clay": 3,
+        "fiber": 1,
+        "grain": 1
+      }
+    },
+    {
+      "t": "endTurn",
+      "player": "p4"
+    },
+    {
+      "t": "roll",
+      "player": "p1"
+    },
+    {
+      "t": "sh:promote",
+      "player": "p1",
+      "v": "v:2,-2,S"
+    },
+    {
+      "t": "endTurn",
+      "player": "p1"
+    },
+    {
+      "t": "roll",
+      "player": "p2"
+    },
+    {
+      "t": "buildCity",
+      "player": "p2",
+      "v": "v:1,-1,S"
+    },
+    {
+      "t": "endTurn",
+      "player": "p2"
+    },
+    {
+      "t": "roll",
+      "player": "p3"
+    },
+    {
+      "t": "endTurn",
+      "player": "p3"
+    },
+    {
+      "t": "roll",
+      "player": "p4"
+    },
+    {
+      "t": "bankTrade",
+      "player": "p4",
+      "give": {
+        "grain": 3
+      },
+      "get": {
+        "linen": 1
+      }
+    },
+    {
+      "t": "endTurn",
+      "player": "p4"
+    },
+    {
+      "t": "roll",
+      "player": "p1"
+    },
+    {
+      "t": "discard",
+      "player": "p1",
+      "bag": {
+        "timber": 2,
+        "grain": 2
+      }
+    },
+    {
+      "t": "discard",
+      "player": "p2",
+      "bag": {
+        "clay": 1,
+        "stone": 1,
+        "linen": 1,
+        "silver": 1
+      }
+    },
+    {
+      "t": "moveBlocker",
+      "player": "p1",
+      "hex": "h:1,-2"
+    },
+    {
+      "t": "steal",
+      "player": "p1",
+      "target": "p2"
+    },
+    {
+      "t": "sh:improve",
+      "player": "p1",
+      "track": "council"
+    },
+    {
+      "t": "sh:activate",
+      "player": "p1",
+      "v": "v:2,-2,S"
+    },
+    {
+      "t": "endTurn",
+      "player": "p1"
+    },
+    {
+      "t": "roll",
+      "player": "p2"
+    },
+    {
+      "t": "sh:activate",
+      "player": "p2",
+      "v": "v:1,-2,S"
+    },
+    {
+      "t": "endTurn",
+      "player": "p2"
+    },
+    {
+      "t": "roll",
+      "player": "p3"
+    },
+    {
+      "t": "endTurn",
+      "player": "p3"
+    },
+    {
+      "t": "roll",
+      "player": "p4"
+    },
+    {
+      "t": "moveBlocker",
+      "player": "p4",
+      "hex": "h:-1,2"
+    },
+    {
+      "t": "endTurn",
+      "player": "p4"
+    },
+    {
+      "t": "roll",
+      "player": "p1"
+    },
+    {
+      "t": "endTurn",
+      "player": "p1"
+    },
+    {
+      "t": "roll",
+      "player": "p2"
+    },
+    {
+      "t": "endTurn",
+      "player": "p2"
+    },
+    {
+      "t": "roll",
+      "player": "p3"
+    },
+    {
+      "t": "endTurn",
+      "player": "p3"
+    },
+    {
+      "t": "roll",
+      "player": "p4"
+    },
+    {
+      "t": "bankTrade",
+      "player": "p4",
+      "give": {
+        "grain": 3
+      },
+      "get": {
+        "clay": 1
+      }
+    },
+    {
+      "t": "endTurn",
+      "player": "p4"
+    },
+    {
+      "t": "roll",
+      "player": "p1"
+    },
+    {
+      "t": "endTurn",
+      "player": "p1"
+    },
+    {
+      "t": "roll",
+      "player": "p2"
+    },
+    {
+      "t": "endTurn",
+      "player": "p2"
+    },
+    {
+      "t": "roll",
+      "player": "p3"
+    },
+    {
+      "t": "bankTrade",
+      "player": "p3",
+      "give": {
+        "grain": 4
+      },
+      "get": {
+        "books": 1
+      }
+    },
+    {
+      "t": "endTurn",
+      "player": "p3"
+    },
+    {
+      "t": "roll",
+      "player": "p4"
+    },
+    {
+      "t": "endTurn",
+      "player": "p4"
+    },
+    {
+      "t": "roll",
+      "player": "p1"
+    },
+    {
+      "t": "bankTrade",
+      "player": "p1",
+      "give": {
+        "grain": 4
+      },
+      "get": {
+        "stone": 1
+      }
+    },
+    {
+      "t": "sh:recruit",
+      "player": "p1",
+      "v": "v:-1,1,N"
+    },
+    {
+      "t": "sh:activate",
+      "player": "p1",
+      "v": "v:-1,1,N"
+    },
+    {
+      "t": "endTurn",
+      "player": "p1"
+    },
+    {
+      "t": "roll",
+      "player": "p2"
+    },
+    {
+      "t": "bankTrade",
+      "player": "p2",
+      "give": {
+        "grain": 4
+      },
+      "get": {
+        "stone": 1
+      }
+    },
+    {
+      "t": "sh:improve",
+      "player": "p2",
+      "track": "council"
+    },
+    {
+      "t": "sh:recruit",
+      "player": "p2",
+      "v": "v:0,0,N"
+    },
+    {
+      "t": "sh:activate",
+      "player": "p2",
+      "v": "v:0,0,N"
+    },
+    {
+      "t": "endTurn",
+      "player": "p2"
+    },
+    {
+      "t": "roll",
+      "player": "p3"
+    },
+    {
+      "t": "endTurn",
+      "player": "p3"
+    },
+    {
+      "t": "roll",
+      "player": "p4"
+    },
+    {
+      "t": "bankTrade",
+      "player": "p4",
+      "give": {
+        "grain": 3
+      },
+      "get": {
+        "timber": 1
+      }
+    },
+    {
+      "t": "bankTrade",
+      "player": "p4",
+      "give": {
+        "clay": 3
+      },
+      "get": {
+        "timber": 1
+      }
+    },
+    {
+      "t": "endTurn",
+      "player": "p4"
+    },
+    {
+      "t": "roll",
+      "player": "p1"
+    },
+    {
+      "t": "sh:promote",
+      "player": "p1",
+      "v": "v:-1,1,N"
+    },
+    {
+      "t": "sh:activate",
+      "player": "p1",
+      "v": "v:2,-2,S"
+    },
+    {
+      "t": "sh:play",
+      "player": "p1",
+      "card": "irrigate"
+    },
+    {
+      "t": "sh:activate",
+      "player": "p1",
+      "v": "v:-1,1,N"
+    },
+    {
+      "t": "endTurn",
+      "player": "p1"
+    },
+    {
+      "t": "roll",
+      "player": "p2"
+    },
+    {
+      "t": "endTurn",
+      "player": "p2"
+    },
+    {
+      "t": "roll",
+      "player": "p3"
+    },
+    {
+      "t": "endTurn",
+      "player": "p3"
+    },
+    {
+      "t": "roll",
+      "player": "p4"
+    },
+    {
+      "t": "bankTrade",
+      "player": "p4",
+      "give": {
+        "timber": 3
+      },
+      "get": {
+        "books": 1
+      }
+    },
+    {
+      "t": "endTurn",
+      "player": "p4"
+    },
+    {
+      "t": "roll",
+      "player": "p1"
+    },
+    {
+      "t": "sh:improve",
+      "player": "p1",
+      "track": "learning"
+    },
+    {
+      "t": "bankTrade",
+      "player": "p1",
+      "give": {
+        "grain": 4
+      },
+      "get": {
+        "books": 1
+      }
+    },
+    {
+      "t": "sh:play",
+      "player": "p1",
+      "card": "pavers"
+    },
+    {
+      "t": "placeRoad",
+      "player": "p1",
+      "e": "e:0,1,NW"
+    },
+    {
+      "t": "placeRoad",
+      "player": "p1",
+      "e": "e:1,0,W"
+    },
+    {
+      "t": "endTurn",
+      "player": "p1"
+    },
+    {
+      "t": "roll",
+      "player": "p2"
+    },
+    {
+      "t": "discard",
+      "player": "p2",
+      "bag": {
+        "clay": 1,
+        "fiber": 1,
+        "stone": 3,
+        "silver": 2
+      }
+    },
+    {
+      "t": "moveBlocker",
+      "player": "p2",
+      "hex": "h:1,1"
+    },
+    {
+      "t": "sh:activate",
+      "player": "p2",
+      "v": "v:1,-2,S"
+    },
+    {
+      "t": "sh:play",
+      "player": "p2",
+      "card": "bazaar"
+    },
+    {
+      "t": "endTurn",
+      "player": "p2"
+    },
+    {
+      "t": "roll",
+      "player": "p3"
+    },
+    {
+      "t": "endTurn",
+      "player": "p3"
+    },
+    {
+      "t": "roll",
+      "player": "p4"
+    },
+    {
+      "t": "endTurn",
+      "player": "p4"
+    },
+    {
+      "t": "roll",
+      "player": "p1"
+    },
+    {
+      "t": "endTurn",
+      "player": "p1"
+    },
+    {
+      "t": "roll",
+      "player": "p2"
+    },
+    {
+      "t": "sh:improve",
+      "player": "p2",
+      "track": "council"
+    },
+    {
+      "t": "sh:rampart",
+      "player": "p2",
+      "v": "v:0,-1,N"
+    },
+    {
+      "t": "bankTrade",
+      "player": "p2",
+      "give": {
+        "grain": 4
+      },
+      "get": {
+        "books": 1
+      }
+    },
+    {
+      "t": "sh:improve",
+      "player": "p2",
+      "track": "learning"
+    },
+    {
+      "t": "bankTrade",
+      "player": "p2",
+      "give": {
+        "stone": 4
+      },
+      "get": {
+        "books": 1
+      }
+    },
+    {
+      "t": "endTurn",
+      "player": "p2"
+    },
+    {
+      "t": "roll",
+      "player": "p3"
+    },
+    {
+      "t": "endTurn",
+      "player": "p3"
+    },
+    {
+      "t": "roll",
+      "player": "p4"
+    },
+    {
+      "t": "endTurn",
+      "player": "p4"
+    },
+    {
+      "t": "roll",
+      "player": "p1"
+    },
+    {
+      "t": "discard",
+      "player": "p1",
+      "bag": {
+        "timber": 1,
+        "fiber": 3,
+        "grain": 1,
+        "stone": 2
+      }
+    },
+    {
+      "t": "discard",
+      "player": "p4",
+      "bag": {
+        "timber": 1,
+        "grain": 2,
+        "stone": 1
+      }
+    },
+    {
+      "t": "moveBlocker",
+      "player": "p1",
+      "hex": "h:-2,0"
+    },
+    {
+      "t": "steal",
+      "player": "p1",
+      "target": "p4"
+    },
+    {
+      "t": "bankTrade",
+      "player": "p1",
+      "give": {
+        "timber": 4
+      },
+      "get": {
+        "grain": 1
+      }
+    },
+    {
+      "t": "sh:improve",
+      "player": "p1",
+      "track": "learning"
+    },
+    {
+      "t": "sh:activate",
+      "player": "p1",
+      "v": "v:-1,1,N"
+    },
+    {
+      "t": "sh:activate",
+      "player": "p1",
+      "v": "v:2,-2,S"
+    },
+    {
+      "t": "endTurn",
+      "player": "p1"
+    },
+    {
+      "t": "roll",
+      "player": "p2"
+    },
+    {
+      "t": "sh:play",
+      "player": "p2",
+      "card": "caravan",
+      "hex": "h:1,-2"
+    },
+    {
+      "t": "endTurn",
+      "player": "p2"
+    },
+    {
+      "t": "roll",
+      "player": "p3"
+    },
+    {
+      "t": "sh:resolve",
+      "player": "p1",
+      "kind": "provision",
+      "resource": "clay"
+    },
+    {
+      "t": "endTurn",
+      "player": "p3"
+    },
+    {
+      "t": "roll",
+      "player": "p4"
+    },
+    {
+      "t": "sh:resolve",
+      "player": "p1",
+      "kind": "provision",
+      "resource": "timber"
+    },
+    {
+      "t": "endTurn",
+      "player": "p4"
+    },
+    {
+      "t": "roll",
+      "player": "p1"
+    },
+    {
+      "t": "placeRoad",
+      "player": "p1",
+      "e": "e:2,-2,W"
+    },
+    {
+      "t": "endTurn",
+      "player": "p1"
+    },
+    {
+      "t": "roll",
+      "player": "p2"
+    },
+    {
+      "t": "bankTrade",
+      "player": "p2",
+      "give": {
+        "grain": 2
+      },
+      "get": {
+        "silver": 1
+      }
+    },
+    {
+      "t": "sh:improve",
+      "player": "p2",
+      "track": "commerce"
+    },
+    {
+      "t": "sh:play",
+      "player": "p2",
+      "card": "scaffold",
+      "track": "council",
+      "v": "v:0,-1,N"
+    },
+    {
+      "t": "sh:promote",
+      "player": "p2",
+      "v": "v:1,-2,S"
+    },
+    {
+      "t": "sh:play",
+      "player": "p2",
+      "card": "caravan",
+      "hex": "h:0,0"
+    },
+    {
+      "t": "endTurn",
+      "player": "p2"
+    },
+    {
+      "t": "roll",
+      "player": "p3"
+    },
+    {
+      "t": "bankTrade",
+      "player": "p3",
+      "give": {
+        "fiber": 4
+      },
+      "get": {
+        "stone": 1
+      }
+    },
+    {
+      "t": "endTurn",
+      "player": "p3"
+    },
+    {
+      "t": "roll",
+      "player": "p4"
+    },
+    {
+      "t": "placeRoad",
+      "player": "p4",
+      "e": "e:0,2,NW"
+    },
+    {
+      "t": "endTurn",
+      "player": "p4"
+    },
+    {
+      "t": "roll",
+      "player": "p1"
+    },
+    {
+      "t": "buildCity",
+      "player": "p1",
+      "v": "v:0,0,S"
+    },
+    {
+      "t": "endTurn",
+      "player": "p1"
+    },
+    {
+      "t": "roll",
+      "player": "p2"
+    },
+    {
+      "t": "sh:play",
+      "player": "p2",
+      "card": "prospect"
+    },
+    {
+      "t": "bankTrade",
+      "player": "p2",
+      "give": {
+        "stone": 2
+      },
+      "get": {
+        "books": 1
+      }
+    },
+    {
+      "t": "sh:improve",
+      "player": "p2",
+      "track": "learning"
+    },
+    {
+      "t": "bankTrade",
+      "player": "p2",
+      "give": {
+        "stone": 2
+      },
+      "get": {
+        "silver": 1
+      }
+    },
+    {
+      "t": "bankTrade",
+      "player": "p2",
+      "give": {
+        "stone": 2
+      },
+      "get": {
+        "grain": 1
+      }
+    },
+    {
+      "t": "bankTrade",
+      "player": "p2",
+      "give": {
+        "silver": 4
+      },
+      "get": {
+        "grain": 1
+      }
+    },
+    {
+      "t": "bankTrade",
+      "player": "p2",
+      "give": {
+        "stone": 2
+      },
+      "get": {
+        "silver": 1
+      }
+    },
+    {
+      "t": "bankTrade",
+      "player": "p2",
+      "give": {
+        "grain": 4
+      },
+      "get": {
+        "fiber": 1
+      }
+    },
+    {
+      "t": "bankTrade",
+      "player": "p2",
+      "give": {
+        "stone": 2
+      },
+      "get": {
+        "clay": 1
+      }
+    },
+    {
+      "t": "endTurn",
+      "player": "p2"
+    },
+    {
+      "t": "roll",
+      "player": "p3"
+    },
+    {
+      "t": "sh:resolve",
+      "player": "p1",
+      "kind": "provision",
+      "resource": "clay"
+    },
+    {
+      "t": "endTurn",
+      "player": "p3"
+    },
+    {
+      "t": "roll",
+      "player": "p4"
+    },
+    {
+      "t": "sh:resolve",
+      "player": "p1",
+      "kind": "provision",
+      "resource": "clay"
+    },
+    {
+      "t": "endTurn",
+      "player": "p4"
+    },
+    {
+      "t": "roll",
+      "player": "p1"
+    },
+    {
+      "t": "discard",
+      "player": "p1",
+      "bag": {
+        "clay": 2,
+        "fiber": 1,
+        "books": 1
+      }
+    },
+    {
+      "t": "moveBlocker",
+      "player": "p1",
+      "hex": "h:2,-2"
+    },
+    {
+      "t": "sh:activate",
+      "player": "p1",
+      "v": "v:-1,1,N"
+    },
+    {
+      "t": "sh:activate",
+      "player": "p1",
+      "v": "v:2,-2,S"
+    },
+    {
+      "t": "endTurn",
+      "player": "p1"
+    },
+    {
+      "t": "roll",
+      "player": "p2"
+    },
+    {
+      "t": "sh:resolve",
+      "player": "p1",
+      "kind": "provision",
+      "resource": "grain"
+    },
+    {
+      "t": "sh:play",
+      "player": "p2",
+      "card": "levy",
+      "resource": "stone"
+    },
+    {
+      "t": "endTurn",
+      "player": "p2"
+    },
+    {
+      "t": "roll",
+      "player": "p3"
+    },
+    {
+      "t": "endTurn",
+      "player": "p3"
+    },
+    {
+      "t": "roll",
+      "player": "p4"
+    },
+    {
+      "t": "sh:resolve",
+      "player": "p1",
+      "kind": "provision",
+      "resource": "grain"
+    },
+    {
+      "t": "placeRoad",
+      "player": "p4",
+      "e": "e:-1,2,NE"
+    },
+    {
+      "t": "bankTrade",
+      "player": "p4",
+      "give": {
+        "grain": 3
+      },
+      "get": {
+        "stone": 1
+      }
+    },
+    {
+      "t": "endTurn",
+      "player": "p4"
+    },
+    {
+      "t": "roll",
+      "player": "p1"
+    },
+    {
+      "t": "sh:resolve",
+      "player": "p1",
+      "kind": "provision",
+      "resource": "fiber"
+    },
+    {
+      "t": "bankTrade",
+      "player": "p1",
+      "give": {
+        "grain": 4
+      },
+      "get": {
+        "timber": 1
+      }
+    },
+    {
+      "t": "endTurn",
+      "player": "p1"
+    },
+    {
+      "t": "roll",
+      "player": "p2"
+    },
+    {
+      "t": "moveBlocker",
+      "player": "p2",
+      "hex": "h:-1,2"
+    },
+    {
+      "t": "bankTrade",
+      "player": "p2",
+      "give": {
+        "stone": 2
+      },
+      "get": {
+        "books": 1
+      }
+    },
+    {
+      "t": "sh:activate",
+      "player": "p2",
+      "v": "v:1,-2,S"
+    },
+    {
+      "t": "sh:play",
+      "player": "p2",
+      "card": "caravan",
+      "hex": "h:0,-2"
+    },
+    {
+      "t": "sh:activate",
+      "player": "p2",
+      "v": "v:0,0,N"
+    },
+    {
+      "t": "endTurn",
+      "player": "p2"
+    },
+    {
+      "t": "roll",
+      "player": "p3"
+    },
+    {
+      "t": "moveBlocker",
+      "player": "p3",
+      "hex": "h:-2,2"
+    },
+    {
+      "t": "endTurn",
+      "player": "p3"
+    },
+    {
+      "t": "roll",
+      "player": "p4"
+    },
+    {
+      "t": "sh:resolve",
+      "player": "p1",
+      "kind": "provision",
+      "resource": "grain"
+    },
+    {
+      "t": "endTurn",
+      "player": "p4"
+    },
+    {
+      "t": "roll",
+      "player": "p1"
+    },
+    {
+      "t": "sh:resolve",
+      "player": "p1",
+      "kind": "provision",
+      "resource": "fiber"
+    },
+    {
+      "t": "endTurn",
+      "player": "p1"
+    },
+    {
+      "t": "roll",
+      "player": "p2"
+    },
+    {
+      "t": "sh:resolve",
+      "player": "p1",
+      "kind": "provision",
+      "resource": "clay"
+    },
+    {
+      "t": "endTurn",
+      "player": "p2"
+    },
+    {
+      "t": "roll",
+      "player": "p3"
+    },
+    {
+      "t": "sh:resolve",
+      "player": "p1",
+      "kind": "provision",
+      "resource": "clay"
+    },
+    {
+      "t": "endTurn",
+      "player": "p3"
+    },
+    {
+      "t": "roll",
+      "player": "p4"
+    },
+    {
+      "t": "sh:resolve",
+      "player": "p1",
+      "kind": "provision",
+      "resource": "timber"
+    },
+    {
+      "t": "placeRoad",
+      "player": "p4",
+      "e": "e:-2,3,NE"
+    },
+    {
+      "t": "endTurn",
+      "player": "p4"
+    },
+    {
+      "t": "roll",
+      "player": "p1"
+    },
+    {
+      "t": "discard",
+      "player": "p2",
+      "bag": {
+        "clay": 1,
+        "fiber": 2,
+        "linen": 1,
+        "silver": 1
+      }
+    },
+    {
+      "t": "discard",
+      "player": "p1",
+      "bag": {
+        "timber": 3,
+        "fiber": 1,
+        "grain": 1
+      }
+    },
+    {
+      "t": "moveBlocker",
+      "player": "p1",
+      "hex": "h:2,-1"
+    },
+    {
+      "t": "steal",
+      "player": "p1",
+      "target": "p3"
+    },
+    {
+      "t": "sh:activate",
+      "player": "p1",
+      "v": "v:-1,1,N"
+    },
+    {
+      "t": "sh:rampart",
+      "player": "p1",
+      "v": "v:0,0,S"
+    },
+    {
+      "t": "endTurn",
+      "player": "p1"
+    },
+    {
+      "t": "roll",
+      "player": "p2"
+    },
+    {
+      "t": "bankTrade",
+      "player": "p2",
+      "give": {
+        "clay": 2
+      },
+      "get": {
+        "fiber": 1
+      }
+    },
+    {
+      "t": "sh:play",
+      "player": "p2",
+      "card": "levy",
+      "resource": "timber"
+    },
+    {
+      "t": "endTurn",
+      "player": "p2"
+    },
+    {
+      "t": "roll",
+      "player": "p3"
+    },
+    {
+      "t": "moveBlocker",
+      "player": "p3",
+      "hex": "h:-2,0"
+    },
+    {
+      "t": "steal",
+      "player": "p3",
+      "target": "p4"
+    },
+    {
+      "t": "endTurn",
+      "player": "p3"
+    },
+    {
+      "t": "roll",
+      "player": "p4"
+    },
+    {
+      "t": "sh:resolve",
+      "player": "p1",
+      "kind": "provision",
+      "resource": "clay"
+    },
+    {
+      "t": "endTurn",
+      "player": "p4"
+    },
+    {
+      "t": "roll",
+      "player": "p1"
+    },
+    {
+      "t": "sh:recruit",
+      "player": "p1",
+      "v": "v:0,1,N"
+    },
+    {
+      "t": "sh:improve",
+      "player": "p1",
+      "track": "council"
+    },
+    {
+      "t": "endTurn",
+      "player": "p1"
+    },
+    {
+      "t": "roll",
+      "player": "p2"
+    },
+    {
+      "t": "sh:promote",
+      "player": "p2",
+      "v": "v:0,0,N"
+    },
+    {
+      "t": "endTurn",
+      "player": "p2"
+    },
+    {
+      "t": "roll",
+      "player": "p3"
+    },
+    {
+      "t": "sh:resolve",
+      "player": "p1",
+      "kind": "provision",
+      "resource": "timber"
+    },
+    {
+      "t": "endTurn",
+      "player": "p3"
+    },
+    {
+      "t": "roll",
+      "player": "p4"
+    },
+    {
+      "t": "sh:resolve",
+      "player": "p1",
+      "kind": "provision",
+      "resource": "stone"
+    },
+    {
+      "t": "endTurn",
+      "player": "p4"
+    },
+    {
+      "t": "sh:play",
+      "player": "p1",
+      "card": "omen",
+      "dice": [
+        3,
+        2
+      ]
+    },
+    {
+      "t": "roll",
+      "player": "p1"
+    },
+    {
+      "t": "sh:resolve",
+      "player": "p2",
+      "kind": "trimHand",
+      "card": "bazaar"
+    },
+    {
+      "t": "sh:improve",
+      "player": "p1",
+      "track": "commerce"
+    },
+    {
+      "t": "placeRoad",
+      "player": "p1",
+      "e": "e:2,-1,W"
+    },
+    {
+      "t": "sh:play",
+      "player": "p1",
+      "card": "pavers"
+    },
+    {
+      "t": "placeRoad",
+      "player": "p1",
+      "e": "e:1,0,NE"
+    },
+    {
+      "t": "placeRoad",
+      "player": "p1",
+      "e": "e:2,-1,NW"
+    },
+    {
+      "t": "sh:recruit",
+      "player": "p1",
+      "v": "v:1,0,N"
+    },
+    {
+      "t": "endTurn",
+      "player": "p1"
+    },
+    {
+      "t": "roll",
+      "player": "p2"
+    },
+    {
+      "t": "bankTrade",
+      "player": "p2",
+      "give": {
+        "silver": 4
+      },
+      "get": {
+        "grain": 1
+      }
+    },
+    {
+      "t": "sh:play",
+      "player": "p2",
+      "card": "surveyor",
+      "a": "h:0,-2",
+      "b": "h:-1,0"
+    },
+    {
+      "t": "bankTrade",
+      "player": "p2",
+      "give": {
+        "stone": 4
+      },
+      "get": {
+        "timber": 1
+      }
+    },
+    {
+      "t": "sh:play",
+      "player": "p2",
+      "card": "envoy",
+      "e": "e:3,-1,W"
+    },
+    {
+      "t": "sh:activate",
+      "player": "p2",
+      "v": "v:0,0,N"
+    },
+    {
+      "t": "sh:play",
+      "player": "p2",
+      "card": "scaffold",
+      "track": "commerce"
+    },
+    {
+      "t": "endTurn",
+      "player": "p2"
+    },
+    {
+      "t": "roll",
+      "player": "p3"
+    },
+    {
+      "t": "discard",
+      "player": "p3",
+      "bag": {
+        "fiber": 1,
+        "grain": 1,
+        "books": 2
+      }
+    },
+    {
+      "t": "moveBlocker",
+      "player": "p3",
+      "hex": "h:0,1"
+    },
+    {
+      "t": "steal",
+      "player": "p3",
+      "target": "p1"
+    },
+    {
+      "t": "sh:recruit",
+      "player": "p3",
+      "v": "v:-1,1,S"
+    },
+    {
+      "t": "sh:activate",
+      "player": "p3",
+      "v": "v:-1,1,S"
+    },
+    {
+      "t": "endTurn",
+      "player": "p3"
+    },
+    {
+      "t": "roll",
+      "player": "p4"
+    },
+    {
+      "t": "sh:resolve",
+      "player": "p1",
+      "kind": "provision",
+      "resource": "grain"
+    },
+    {
+      "t": "endTurn",
+      "player": "p4"
+    },
+    {
+      "t": "roll",
+      "player": "p1"
+    },
+    {
+      "t": "sh:resolve",
+      "player": "p1",
+      "kind": "provision",
+      "resource": "timber"
+    },
+    {
+      "t": "sh:activate",
+      "player": "p1",
+      "v": "v:0,1,N"
+    },
+    {
+      "t": "endTurn",
+      "player": "p1"
+    },
+    {
+      "t": "roll",
+      "player": "p2"
+    },
+    {
+      "t": "sh:resolve",
+      "player": "p1",
+      "kind": "provision",
+      "resource": "fiber"
+    },
+    {
+      "t": "bankTrade",
+      "player": "p2",
+      "give": {
+        "silver": 2
+      },
+      "get": {
+        "timber": 1
+      }
+    },
+    {
+      "t": "sh:promote",
+      "player": "p2",
+      "v": "v:1,-2,S"
+    },
+    {
+      "t": "endTurn",
+      "player": "p2"
+    },
+    {
+      "t": "roll",
+      "player": "p3"
+    },
+    {
+      "t": "endTurn",
+      "player": "p3"
+    },
+    {
+      "t": "roll",
+      "player": "p4"
+    },
+    {
+      "t": "bankTrade",
+      "player": "p4",
+      "give": {
+        "grain": 3
+      },
+      "get": {
+        "timber": 1
+      }
+    },
+    {
+      "t": "placeRoad",
+      "player": "p4",
+      "e": "e:-1,2,W"
+    },
+    {
+      "t": "endTurn",
+      "player": "p4"
+    },
+    {
+      "t": "roll",
+      "player": "p1"
+    },
+    {
+      "t": "sh:improve",
+      "player": "p1",
+      "track": "council"
+    },
+    {
+      "t": "bankTrade",
+      "player": "p1",
+      "give": {
+        "grain": 4
+      },
+      "get": {
+        "silver": 1
+      }
+    },
+    {
+      "t": "sh:play",
+      "player": "p1",
+      "card": "corner",
+      "resource": "books"
+    },
+    {
+      "t": "sh:play",
+      "player": "p1",
+      "card": "armory",
+      "vs": [
+        "v:2,-2,S",
+        "v:1,0,N"
+      ]
+    },
+    {
+      "t": "sh:recruit",
+      "player": "p1",
+      "v": "v:2,-3,S"
+    },
+    {
+      "t": "sh:play",
+      "player": "p1",
+      "card": "mason",
+      "v": "v:1,-1,N"
+    },
+    {
+      "t": "sh:promote",
+      "player": "p1",
+      "v": "v:-1,1,N"
+    },
+    {
+      "t": "sh:chase",
+      "player": "p1",
+      "v": "v:0,1,N"
+    },
+    {
+      "t": "moveBlocker",
+      "player": "p1",
+      "hex": "h:0,-2"
+    },
+    {
+      "t": "steal",
+      "player": "p1",
+      "target": "p2"
+    },
+    {
+      "t": "endTurn",
+      "player": "p1"
+    },
+    {
+      "t": "sh:play",
+      "player": "p2",
+      "card": "omen",
+      "dice": [
+        5,
+        5
+      ]
+    },
+    {
+      "t": "roll",
+      "player": "p2"
+    },
+    {
+      "t": "sh:resolve",
+      "player": "p1",
+      "kind": "provision",
+      "resource": "clay"
+    },
+    {
+      "t": "endTurn",
+      "player": "p2"
+    },
+    {
+      "t": "roll",
+      "player": "p3"
+    },
+    {
+      "t": "endTurn",
+      "player": "p3"
+    },
+    {
+      "t": "roll",
+      "player": "p4"
+    },
+    {
+      "t": "sh:resolve",
+      "player": "p1",
+      "kind": "provision",
+      "resource": "fiber"
+    },
+    {
+      "t": "endTurn",
+      "player": "p4"
+    },
+    {
+      "t": "roll",
+      "player": "p1"
+    },
+    {
+      "t": "placeRoad",
+      "player": "p1",
+      "e": "e:3,-2,W"
+    },
+    {
+      "t": "sh:activate",
+      "player": "p1",
+      "v": "v:0,1,N"
+    },
+    {
+      "t": "sh:activate",
+      "player": "p1",
+      "v": "v:2,-2,S"
+    },
+    {
+      "t": "sh:play",
+      "player": "p1",
+      "card": "toll",
+      "hex": "h:2,-1"
+    },
+    {
+      "t": "sh:promote",
+      "player": "p1",
+      "v": "v:2,-3,S"
+    },
+    {
+      "t": "endTurn",
+      "player": "p1"
+    },
+    {
+      "t": "roll",
+      "player": "p2"
+    },
+    {
+      "t": "sh:resolve",
+      "player": "p1",
+      "kind": "provision",
+      "resource": "grain"
+    },
+    {
+      "t": "sh:activate",
+      "player": "p2",
+      "v": "v:0,0,N"
+    },
+    {
+      "t": "bankTrade",
+      "player": "p2",
+      "give": {
+        "grain": 4
+      },
+      "get": {
+        "stone": 1
+      }
+    },
+    {
+      "t": "bankTrade",
+      "player": "p2",
+      "give": {
+        "linen": 2
+      },
+      "get": {
+        "silver": 1
+      }
+    },
+    {
+      "t": "bankTrade",
+      "player": "p2",
+      "give": {
+        "silver": 2
+      },
+      "get": {
+        "linen": 1
+      }
+    },
+    {
+      "t": "sh:play",
+      "player": "p2",
+      "card": "levy",
+      "resource": "grain"
+    },
+    {
+      "t": "sh:play",
+      "player": "p2",
+      "card": "informant",
+      "target": "p3"
+    },
+    {
+      "t": "bankTrade",
+      "player": "p2",
+      "give": {
+        "grain": 4
+      },
+      "get": {
+        "fiber": 1
+      }
+    },
+    {
+      "t": "bankTrade",
+      "player": "p2",
+      "give": {
+        "fiber": 4
+      },
+      "get": {
+        "silver": 1
+      }
+    },
+    {
+      "t": "sh:activate",
+      "player": "p2",
+      "v": "v:1,-2,S"
+    },
+    {
+      "t": "endTurn",
+      "player": "p2"
+    },
+    {
+      "t": "roll",
+      "player": "p3"
+    },
+    {
+      "t": "sh:resolve",
+      "player": "p1",
+      "kind": "provision",
+      "resource": "grain"
+    },
+    {
+      "t": "endTurn",
+      "player": "p3"
+    },
+    {
+      "t": "roll",
+      "player": "p4"
+    },
+    {
+      "t": "endTurn",
+      "player": "p4"
+    },
+    {
+      "t": "roll",
+      "player": "p1"
+    },
+    {
+      "t": "sh:recruit",
+      "player": "p1",
+      "v": "v:2,-1,N"
+    },
+    {
+      "t": "bankTrade",
+      "player": "p1",
+      "give": {
+        "silver": 4
+      },
+      "get": {
+        "fiber": 1
+      }
+    },
+    {
+      "t": "sh:activate",
+      "player": "p1",
+      "v": "v:1,0,N"
+    },
+    {
+      "t": "endTurn",
+      "player": "p1"
+    },
+    {
+      "t": "roll",
+      "player": "p2"
+    },
+    {
+      "t": "sh:resolve",
+      "player": "p1",
+      "kind": "provision",
+      "resource": "clay"
+    },
+    {
+      "t": "bankTrade",
+      "player": "p2",
+      "give": {
+        "stone": 4
+      },
+      "get": {
+        "grain": 1
+      }
+    },
+    {
+      "t": "sh:play",
+      "player": "p2",
+      "card": "levy",
+      "resource": "stone"
+    },
+    {
+      "t": "bankTrade",
+      "player": "p2",
+      "give": {
+        "silver": 2
+      },
+      "get": {
+        "stone": 1
+      }
+    },
+    {
+      "t": "endTurn",
+      "player": "p2"
+    },
+    {
+      "t": "roll",
+      "player": "p3"
+    },
+    {
+      "t": "sh:resolve",
+      "player": "p1",
+      "kind": "provision",
+      "resource": "grain"
+    },
+    {
+      "t": "endTurn",
+      "player": "p3"
+    },
+    {
+      "t": "roll",
+      "player": "p4"
+    },
+    {
+      "t": "sh:resolve",
+      "player": "p1",
+      "kind": "trimHand",
+      "card": "plot"
+    },
+    {
+      "t": "endTurn",
+      "player": "p4"
+    },
+    {
+      "t": "roll",
+      "player": "p1"
+    },
+    {
+      "t": "sh:discardCard",
+      "player": "p1",
+      "card": "dowry"
+    },
+    {
+      "t": "sh:play",
+      "player": "p1",
+      "card": "caravan",
+      "hex": "h:-1,1"
+    },
+    {
+      "t": "sh:activate",
+      "player": "p1",
+      "v": "v:2,-3,S"
+    },
+    {
+      "t": "sh:improve",
+      "player": "p1",
+      "track": "commerce"
+    },
+    {
+      "t": "sh:play",
+      "player": "p1",
+      "card": "irrigate"
+    },
+    {
+      "t": "bankTrade",
+      "player": "p1",
+      "give": {
+        "grain": 4
+      },
+      "get": {
+        "linen": 1
+      }
+    },
+    {
+      "t": "sh:activate",
+      "player": "p1",
+      "v": "v:2,-1,N"
+    },
+    {
+      "t": "sh:activate",
+      "player": "p1",
+      "v": "v:0,1,N"
+    },
+    {
+      "t": "endTurn",
+      "player": "p1"
+    },
+    {
+      "t": "roll",
+      "player": "p2"
+    },
+    {
+      "t": "bankTrade",
+      "player": "p2",
+      "give": {
+        "stone": 4
+      },
+      "get": {
+        "linen": 1
+      }
+    },
+    {
+      "t": "bankTrade",
+      "player": "p2",
+      "give": {
+        "grain": 4
+      },
+      "get": {
+        "silver": 1
+      }
+    },
+    {
+      "t": "bankTrade",
+      "player": "p2",
+      "give": {
+        "linen": 2
+      },
+      "get": {
+        "timber": 1
+      }
+    },
+    {
+      "t": "sh:play",
+      "player": "p2",
+      "card": "caravan",
+      "hex": "h:0,0"
+    },
+    {
+      "t": "bankTrade",
+      "player": "p2",
+      "give": {
+        "silver": 2
+      },
+      "get": {
+        "books": 1
+      }
+    },
+    {
+      "t": "endTurn",
+      "player": "p2"
+    },
+    {
+      "t": "roll",
+      "player": "p3"
+    },
+    {
+      "t": "sh:resolve",
+      "player": "p2",
+      "kind": "trimHand",
+      "card": "charter"
+    },
+    {
+      "t": "sh:activate",
+      "player": "p3",
+      "v": "v:-1,1,S"
+    },
+    {
+      "t": "endTurn",
+      "player": "p3"
+    },
+    {
+      "t": "roll",
+      "player": "p4"
+    },
+    {
+      "t": "sh:resolve",
+      "player": "p1",
+      "kind": "provision",
+      "resource": "clay"
+    },
+    {
+      "t": "placeRoad",
+      "player": "p4",
+      "e": "e:1,1,W"
+    },
+    {
+      "t": "endTurn",
+      "player": "p4"
+    },
+    {
+      "t": "roll",
+      "player": "p1"
+    },
+    {
+      "t": "sh:resolve",
+      "player": "p2",
+      "kind": "trimHand",
+      "card": "tithe"
+    },
+    {
+      "t": "placeRoad",
+      "player": "p1",
+      "e": "e:0,1,W"
+    },
+    {
+      "t": "sh:chase",
+      "player": "p1",
+      "v": "v:1,0,N"
+    },
+    {
+      "t": "moveBlocker",
+      "player": "p1",
+      "hex": "h:1,1"
+    },
+    {
+      "t": "sh:play",
+      "player": "p1",
+      "card": "caravan",
+      "hex": "h:0,1"
+    },
+    {
+      "t": "bankTrade",
+      "player": "p1",
+      "give": {
+        "fiber": 2
+      },
+      "get": {
+        "stone": 1
+      }
+    },
+    {
+      "t": "sh:play",
+      "player": "p1",
+      "card": "sabotage"
+    },
+    {
+      "t": "sh:moveWarden",
+      "player": "p1",
+      "from": "v:2,-1,N",
+      "to": "v:2,-1,S"
+    },
+    {
+      "t": "endTurn",
+      "player": "p1"
+    },
+    {
+      "t": "roll",
+      "player": "p2"
+    },
+    {
+      "t": "bankTrade",
+      "player": "p2",
+      "give": {
+        "silver": 2
+      },
+      "get": {
+        "timber": 1
+      }
+    },
+    {
+      "t": "bankTrade",
+      "player": "p2",
+      "give": {
+        "timber": 4
+      },
+      "get": {
+        "linen": 1
+      }
+    },
+    {
+      "t": "endTurn",
+      "player": "p2"
+    },
+    {
+      "t": "roll",
+      "player": "p3"
+    },
+    {
+      "t": "endTurn",
+      "player": "p3"
+    },
+    {
+      "t": "roll",
+      "player": "p4"
+    },
+    {
+      "t": "sh:resolve",
+      "player": "p2",
+      "kind": "trimHand",
+      "card": "corner"
+    },
+    {
+      "t": "endTurn",
+      "player": "p4"
+    },
+    {
+      "t": "roll",
+      "player": "p1"
+    },
+    {
+      "t": "sh:resolve",
+      "player": "p1",
+      "kind": "provision",
+      "resource": "grain"
+    },
+    {
+      "t": "bankTrade",
+      "player": "p1",
+      "give": {
+        "fiber": 2
+      },
+      "get": {
+        "timber": 1
+      }
+    },
+    {
+      "t": "placeRoad",
+      "player": "p1",
+      "e": "e:0,0,W"
+    },
+    {
+      "t": "sh:improve",
+      "player": "p1",
+      "track": "council"
+    },
+    {
+      "t": "bankTrade",
+      "player": "p1",
+      "give": {
+        "stone": 4
+      },
+      "get": {
+        "timber": 1
+      }
+    },
+    {
+      "t": "sh:activate",
+      "player": "p1",
+      "v": "v:1,0,N"
+    },
+    {
+      "t": "sh:play",
+      "player": "p1",
+      "card": "fleet",
+      "resource": "silver"
+    },
+    {
+      "t": "endTurn",
+      "player": "p1"
+    },
+    {
+      "t": "roll",
+      "player": "p2"
+    },
+    {
+      "t": "sh:resolve",
+      "player": "p2",
+      "kind": "pickDeck",
+      "deck": "council"
+    },
+    {
+      "t": "sh:resolve",
+      "player": "p1",
+      "kind": "pickDeck",
+      "deck": "learning"
+    },
+    {
+      "t": "discard",
+      "player": "p2",
+      "bag": {
+        "grain": 1,
+        "stone": 2,
+        "books": 1,
+        "silver": 1
+      }
+    },
+    {
+      "t": "moveBlocker",
+      "player": "p2",
+      "hex": "h:0,-2"
+    },
+    {
+      "t": "sh:play",
+      "player": "p2",
+      "card": "fleet",
+      "resource": "stone"
+    },
+    {
+      "t": "endTurn",
+      "player": "p2"
+    },
+    {
+      "t": "roll",
+      "player": "p3"
+    },
+    {
+      "t": "sh:resolve",
+      "player": "p1",
+      "kind": "trimHand",
+      "card": "armory"
+    },
+    {
+      "t": "sh:resolve",
+      "player": "p2",
+      "kind": "trimHand",
+      "card": "turncoat"
+    },
+    {
+      "t": "sh:activate",
+      "player": "p3",
+      "v": "v:-1,1,S"
+    },
+    {
+      "t": "endTurn",
+      "player": "p3"
+    },
+    {
+      "t": "roll",
+      "player": "p4"
+    },
+    {
+      "t": "sh:resolve",
+      "player": "p1",
+      "kind": "trimHand",
+      "card": "surveyor"
+    },
+    {
+      "t": "sh:resolve",
+      "player": "p2",
+      "kind": "trimHand",
+      "card": "prospect"
+    },
+    {
+      "t": "endTurn",
+      "player": "p4"
+    },
+    {
+      "t": "roll",
+      "player": "p1"
+    },
+    {
+      "t": "bankTrade",
+      "player": "p1",
+      "give": {
+        "linen": 4
+      },
+      "get": {
+        "books": 1
+      }
+    },
+    {
+      "t": "bankTrade",
+      "player": "p1",
+      "give": {
+        "fiber": 2
+      },
+      "get": {
+        "silver": 1
+      }
+    },
+    {
+      "t": "sh:play",
+      "player": "p1",
+      "card": "irrigate"
+    },
+    {
+      "t": "sh:activate",
+      "player": "p1",
+      "v": "v:1,0,N"
+    },
+    {
+      "t": "sh:activate",
+      "player": "p1",
+      "v": "v:-1,1,N"
+    },
+    {
+      "t": "endTurn",
+      "player": "p1"
+    },
+    {
+      "t": "roll",
+      "player": "p2"
+    },
+    {
+      "t": "sh:play",
+      "player": "p2",
+      "card": "caravan",
+      "hex": "h:0,-1"
+    },
+    {
+      "t": "bankTrade",
+      "player": "p2",
+      "give": {
+        "silver": 2
+      },
+      "get": {
+        "books": 1
+      }
+    },
+    {
+      "t": "bankTrade",
+      "player": "p2",
+      "give": {
+        "silver": 2
+      },
+      "get": {
+        "linen": 1
+      }
+    },
+    {
+      "t": "bankTrade",
+      "player": "p2",
+      "give": {
+        "linen": 2
+      },
+      "get": {
+        "clay": 1
+      }
+    },
+    {
+      "t": "bankTrade",
+      "player": "p2",
+      "give": {
+        "stone": 2
+      },
+      "get": {
+        "silver": 1
+      }
+    },
+    {
+      "t": "bankTrade",
+      "player": "p2",
+      "give": {
+        "stone": 2
+      },
+      "get": {
+        "fiber": 1
+      }
+    },
+    {
+      "t": "sh:play",
+      "player": "p2",
+      "card": "pavers"
+    },
+    {
+      "t": "placeRoad",
+      "player": "p2",
+      "e": "e:1,0,NW"
+    },
+    {
+      "t": "placeRoad",
+      "player": "p2",
+      "e": "e:1,-1,W"
+    },
+    {
+      "t": "bankTrade",
+      "player": "p2",
+      "give": {
+        "silver": 2
+      },
+      "get": {
+        "grain": 1
+      }
+    },
+    {
+      "t": "sh:activate",
+      "player": "p2",
+      "v": "v:0,0,N"
+    },
+    {
+      "t": "endTurn",
+      "player": "p2"
+    },
+    {
+      "t": "roll",
+      "player": "p3"
+    },
+    {
+      "t": "moveBlocker",
+      "player": "p3",
+      "hex": "h:1,-1"
+    },
+    {
+      "t": "steal",
+      "player": "p3",
+      "target": "p2"
+    },
+    {
+      "t": "endTurn",
+      "player": "p3"
+    },
+    {
+      "t": "roll",
+      "player": "p4"
+    },
+    {
+      "t": "sh:resolve",
+      "player": "p1",
+      "kind": "provision",
+      "resource": "stone"
+    },
+    {
+      "t": "bankTrade",
+      "player": "p4",
+      "give": {
+        "grain": 3
+      },
+      "get": {
+        "timber": 1
+      }
+    },
+    {
+      "t": "placeRoad",
+      "player": "p4",
+      "e": "e:0,1,NE"
+    },
+    {
+      "t": "endTurn",
+      "player": "p4"
+    },
+    {
+      "t": "roll",
+      "player": "p1"
+    },
+    {
+      "t": "moveBlocker",
+      "player": "p1",
+      "hex": "h:2,-1"
+    },
+    {
+      "t": "steal",
+      "player": "p1",
+      "target": "p3"
+    },
+    {
+      "t": "sh:activate",
+      "player": "p1",
+      "v": "v:2,-3,S"
+    },
+    {
+      "t": "sh:activate",
+      "player": "p1",
+      "v": "v:2,-1,S"
+    },
+    {
+      "t": "sh:play",
+      "player": "p1",
+      "card": "scaffold",
+      "track": "learning",
+      "v": "v:1,-1,N"
+    }
+  ]
+}

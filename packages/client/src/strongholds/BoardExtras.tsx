@@ -150,13 +150,15 @@ function star(r: number): string {
 }
 
 /** Gold star above the city that carries a track's capital. */
-function Capital({ v, track, onCity }: { v: string; track: string; onCity: boolean }) {
+function Capital({ v, track, owner }: { v: string; track: string; owner: string }) {
   const { t } = useI18n();
   const p = vertexPos(v);
   const painted = useSprite('capital');
-  // 3D: the gold pawn stands on the ridge of the city's tall block (city.forma: x -0.15, ridge
-  // 0.47 high), or on a settlement's ridge (0.375).
-  const in3d = use3D({ model: 'capital', x: p.x, y: p.y, at: onCity ? [-0.15, 0, 0.46] : [0, 0, 0.365], shadow: false });
+  // 3D: a fortress around the back of the city (a crenellated wall behind the tall block, a big
+  // tower behind the low wing, its roof in the track's colour), modelled in the city's own frame
+  // (capital.forma), so it stands at the city's spot. Capitals are never pillaged: the city is
+  // always there.
+  const in3d = use3D({ model: 'capital', x: p.x, y: p.y, owner, tag: track, shadow: false });
   return (
     <g className={in3d ? 'sh-capital in-3d' : 'sh-capital'} transform={`translate(${p.x} ${p.y - SIZE * 0.62})`} data-track={track}>
       {painted ? (
@@ -230,7 +232,9 @@ export function BoardExtras({ pieces, sh }: { pieces: Pieces; sh: StrongholdsVie
         <Rampart key={`r${v}`} v={v} />
       ))}
       {Object.entries(sh.capitals).map(([track, cap]) =>
-        cap ? <Capital key={track} v={cap.v} track={track} onCity={pieces.buildings[cap.v as VertexId]?.kind === 'city'} /> : null,
+        cap ? (
+          <Capital key={track} v={cap.v} track={track} owner={cap.owner} />
+        ) : null,
       )}
       {sh.toppled.map((v) => (
         <Toppled key={`t${v}`} v={v} />
