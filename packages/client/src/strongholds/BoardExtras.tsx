@@ -111,15 +111,16 @@ function Warden({ v, owner, level, active }: { v: string; owner: string; level: 
 }
 
 /** Crenellated wall in front of a city. */
-function Rampart({ v }: { v: string }) {
+function Rampart({ v, capital }: { v: string; capital: boolean }) {
   const { t } = useI18n();
   const p = vertexPos(v);
   const w = SIZE * 0.92;
   const h = SIZE * 0.16;
   const y = SIZE * 0.3;
   const merlon = w / 7;
-  // 3D: the wall stands just in front of the city model at the same corner.
-  const in3d = use3D({ model: 'rampart', x: p.x, y: p.y, at: [0, -0.23, 0] });
+  // 3D: the wall stands just in front of the city model at the same corner; in front of the
+  // capital's gate when the city carries one (its front pillar reaches 0.36 out, capital.forma).
+  const in3d = use3D({ model: 'rampart', x: p.x, y: p.y, at: [0, capital ? -0.41 : -0.23, 0] });
   if (useSprite('rampart')) {
     return (
       <g className={in3d ? 'sh-rampart in-3d' : 'sh-rampart'} transform={`translate(${p.x} ${p.y})`} style={SHADOW}>
@@ -154,10 +155,10 @@ function Capital({ v, track, owner }: { v: string; track: string; owner: string 
   const { t } = useI18n();
   const p = vertexPos(v);
   const painted = useSprite('capital');
-  // 3D: one block set down over the city (a crenellated cap on the tall block, a tall tower over
-  // the low wing, its roof in the track's colour), modelled in the city's own frame
-  // (capital.forma), so it stands at the city's spot. Capitals are never pillaged: the city is
-  // always there.
+  // 3D: the PO's metropolis, a gate in the track's colour standing across the city's low wing (the
+  // wing runs through the opening, a pillar with a pyramid roof in front of it and one behind),
+  // modelled in the city's own frame (capital.forma), so it stands at the city's spot. Capitals are
+  // never pillaged: the city is always there.
   const in3d = use3D({ model: 'capital', x: p.x, y: p.y, owner, tag: track, shadow: false });
   return (
     <g className={in3d ? 'sh-capital in-3d' : 'sh-capital'} transform={`translate(${p.x} ${p.y - SIZE * 0.62})`} data-track={track}>
@@ -229,7 +230,7 @@ export function BoardExtras({ pieces, sh }: { pieces: Pieces; sh: StrongholdsVie
   return (
     <g className="sh-extras">
       {sh.ramparts.map((v) => (
-        <Rampart key={`r${v}`} v={v} />
+        <Rampart key={`r${v}`} v={v} capital={Object.values(sh.capitals).some((c) => c?.v === v)} />
       ))}
       {Object.entries(sh.capitals).map(([track, cap]) =>
         cap ? (
