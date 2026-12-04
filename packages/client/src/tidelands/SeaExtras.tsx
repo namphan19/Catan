@@ -9,6 +9,7 @@ import { edgeGeom, hexCenter, SIZE, vertexPos } from '../board/geom';
 import { Sprite, useSprite } from '../board/Piece';
 import { art2dUrl, useAssets } from '../board/assets';
 import { foldAngle, use3D } from '../board/pieces3d/registry';
+import { useUpright } from '../board/orient';
 import { playerColor } from '../ui/colors';
 import { useI18n } from '../i18n';
 import type { TlView } from './view';
@@ -68,6 +69,7 @@ function Corsair({ hex, fleet }: { hex: HexId; fleet?: boolean }) {
   const s = SIZE * 0.5;
   const painted = useSprite('corsair');
   const in3d = use3D({ model: 'corsair', x: c.x, y: c.y + SIZE * 0.22 });
+  const upright = useUpright();
   if (painted) {
     const w = SIZE * 1.0;
     return (
@@ -78,10 +80,12 @@ function Corsair({ hex, fleet }: { hex: HexId; fleet?: boolean }) {
         </g>
         {fleet && (
           <g transform={`translate(${w * 0.36} ${-w * 0.5})`}>
-            <circle r={SIZE * 0.15} fill="#1f1a17" stroke="#9c2a22" strokeWidth={1.5} />
-            <text y={SIZE * 0.06} textAnchor="middle" fontSize={SIZE * 0.18} fill="#f4ead2">
-              ☠
-            </text>
+            <g transform={upright(0, 0)}>
+              <circle r={SIZE * 0.15} fill="#1f1a17" stroke="#9c2a22" strokeWidth={1.5} />
+              <text y={SIZE * 0.06} textAnchor="middle" fontSize={SIZE * 0.18} fill="#f4ead2">
+                ☠
+              </text>
+            </g>
           </g>
         )}
       </g>
@@ -109,16 +113,19 @@ const MARK_ICON: Record<string, string> = { wall: 'wonder-wall', bridge: 'wonder
 /** A round token: the painted icon once it has loaded, else the text glyph. */
 function Badge({ x, y, text, icon, fill = '#f4ead2', ink = 'var(--ink)', r = SIZE * 0.2 }: { x: number; y: number; text: string; icon?: string; fill?: string; ink?: string; r?: number }) {
   const url = useIcon(icon);
+  const upright = useUpright();
   return (
     <g transform={`translate(${x} ${y})`} pointerEvents="none">
-      <circle r={r} fill={fill} stroke="var(--ink)" strokeWidth={1.3} />
-      {url ? (
-        <image href={url} x={-r * 0.82} y={-r * 0.82} width={r * 1.64} height={r * 1.64} />
-      ) : (
-        <text y={r * 0.36} textAnchor="middle" fontSize={r * 1.1} fill={ink} fontWeight={700}>
-          {text}
-        </text>
-      )}
+      <g transform={upright(0, 0)}>
+        <circle r={r} fill={fill} stroke="var(--ink)" strokeWidth={1.3} />
+        {url ? (
+          <image href={url} x={-r * 0.82} y={-r * 0.82} width={r * 1.64} height={r * 1.64} />
+        ) : (
+          <text y={r * 0.36} textAnchor="middle" fontSize={r * 1.1} fill={ink} fontWeight={700}>
+            {text}
+          </text>
+        )}
+      </g>
     </g>
   );
 }
@@ -127,13 +134,16 @@ function Badge({ x, y, text, icon, fill = '#f4ead2', ink = 'var(--ink)', r = SIZ
 function SilkBadge({ x, y, n }: { x: number; y: number; n: number }) {
   const url = useIcon('silk');
   const r = SIZE * 0.17;
+  const upright = useUpright();
   return (
     <g transform={`translate(${x} ${y})`} pointerEvents="none">
-      {url && <image href={url} x={-r * 2.3} y={-r * 0.95} width={r * 1.9} height={r * 1.9} />}
-      <circle r={r} fill="#f3d7e6" stroke="var(--ink)" strokeWidth={1.3} />
-      <text y={r * 0.36} textAnchor="middle" fontSize={r * 1.1} fill="var(--ink)" fontWeight={700}>
-        {n}
-      </text>
+      <g transform={upright(0, 0)}>
+        {url && <image href={url} x={-r * 2.3} y={-r * 0.95} width={r * 1.9} height={r * 1.9} />}
+        <circle r={r} fill="#f3d7e6" stroke="var(--ink)" strokeWidth={1.3} />
+        <text y={r * 0.36} textAnchor="middle" fontSize={r * 1.1} fill="var(--ink)" fontWeight={700}>
+          {n}
+        </text>
+      </g>
     </g>
   );
 }
@@ -148,6 +158,7 @@ function FortSeat({ fort, landing, owner, lairs }: { fort: VertexId; landing: Ve
   const flag3d = use3D({ model: 'landing', x: l.x, y: l.y, owner });
   const fw = SIZE * 0.62;
   const lw = SIZE * 0.46;
+  const upright = useUpright();
   return (
     <g pointerEvents="none">
       {lairs > 0 &&
@@ -156,10 +167,12 @@ function FortSeat({ fort, landing, owner, lairs }: { fort: VertexId; landing: Ve
             <g className={fort3d ? 'in-3d' : undefined}>
               <Sprite name="fort" x={-fw / 2} y={-fw * 0.62} width={fw} height={fw} />
             </g>
-            <circle cx={fw * 0.34} cy={-fw * 0.42} r={SIZE * 0.13} fill="#3b2f2f" stroke={playerColor(owner)} strokeWidth={2.5} />
-            <text x={fw * 0.34} y={-fw * 0.42 + SIZE * 0.06} textAnchor="middle" fontSize={SIZE * 0.17} fill="#f4ead2" fontWeight={700}>
-              {lairs}
-            </text>
+            <g transform={upright(fw * 0.34, -fw * 0.42)}>
+              <circle cx={fw * 0.34} cy={-fw * 0.42} r={SIZE * 0.13} fill="#3b2f2f" stroke={playerColor(owner)} strokeWidth={2.5} />
+              <text x={fw * 0.34} y={-fw * 0.42 + SIZE * 0.06} textAnchor="middle" fontSize={SIZE * 0.17} fill="#f4ead2" fontWeight={700}>
+                {lairs}
+              </text>
+            </g>
           </g>
         ) : (
           <g transform={`translate(${f.x} ${f.y})`}>

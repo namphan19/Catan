@@ -1,11 +1,12 @@
 // Top of the table, drawn over the board on a dark scrim (no bar, no frame; PO 2026-11-27 HUD):
 // the turn label (plus shell info) and the "what do I do now" line in the centre, help and a
-// menu in the right corner. The menu holds the shell buttons (pass device, export log, home) and
-// the language toggle on every screen size. The wordmark stays for screen readers only.
+// menu in the right corner. The menu holds the shell buttons (pass device, export log, home), the
+// language toggle and the 3D board's detail (full terrain / light) on every screen size. The wordmark stays for screen readers only.
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type { PlayerView } from '@hexgame/engine';
 import { useI18n, type Lang } from '../i18n';
 import { UiIcon } from '../ui/Icon';
+import { useDetail3D, writeDetail3D } from '../board/pieces3d/mode';
 
 export function TopBar({
   view,
@@ -27,6 +28,7 @@ export function TopBar({
   badge?: ReactNode;
 }) {
   const { t, lang, setLang } = useI18n();
+  const detail3d = useDetail3D();
   const ph = view.phase;
   const turnLabel =
     ph.k === 'setup'
@@ -81,7 +83,7 @@ export function TopBar({
           >
             <UiIcon name="menu" size={20} />
           </button>
-          {/* A click on any item (pass device, export, home, language) also closes the menu. */}
+          {/* A click on any item (pass device, export, home, language, 3D detail) also closes the menu. */}
           <div className={menuOpen ? 'topbar-menu open' : 'topbar-menu'} onClick={() => setMenuOpen(false)}>
             {actions && <div className="topbar-actions">{actions}</div>}
             <button
@@ -91,6 +93,15 @@ export function TopBar({
               aria-label={t('langToggle')}
             >
               {t('langToggle')}
+            </button>
+            <button
+              type="button"
+              className="btn btn-ghost btn-detail3d"
+              data-detail={detail3d}
+              onClick={() => writeDetail3D(detail3d === 'full' ? 'lite' : 'full')}
+              title={t('board3d_detailHint')}
+            >
+              {t('board3d_detail', { v: t(detail3d === 'full' ? 'board3d_full' : 'board3d_lite') })}
             </button>
           </div>
         </div>

@@ -361,6 +361,7 @@ export function OnlineShell({ onHome, onLangToggle, intent }: OnlineShellProps) 
             {/* The room code and the home button live in the game's single top bar. */}
             {view ? (
               <GameTable
+                seatView
                 barInfo={<span className="shell-viewing">{t('net_room', { code: room.code })}</span>}
                 barActions={
                   <>

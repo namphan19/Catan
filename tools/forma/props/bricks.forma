@@ -1,0 +1,9 @@
+# Brick stack (clay pit): three bricks side by side, two across them on top.
+L = 0.07
+W = 0.03
+H = 0.022
+g = 0.004
+def brick(x, y, z, a) = box(L, W, H) | bevel(vertical, 0.004) | rot(0, 0, a) | move(x, y, z + H / 2)
+bricks = brick(0, -(W + g), 0, 0) | add(brick(0, 0, 0, 0)) | add(brick(0, W + g, 0, 0))
+  | add(brick(-0.018, 0, H - 0.002, 90)) | add(brick(0.018, 0, H - 0.002, 90))
+  | mat("brick", color=(0.48, 0.1, 0.035), roughness=0.85)

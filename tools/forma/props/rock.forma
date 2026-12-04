@@ -1,0 +1,6 @@
+# Boulders (quarry, waste, gold mine): two faceted stones, partly sunk into the ground. The game
+# tints them per terrain (grey stone, sandstone, ore).
+rock = sphere(0.05, segs=6) | scale(1.3, 1.05, 0.75) | move(0, 0, 0.012)
+  | add(sphere(0.03, segs=5) | scale(1.2, 1.0, 0.85) | rot(0, 0, 25) | move(0.058, 0.03, 0.008))
+  | cut(box(0.4, 0.4, 0.2, z0=-0.2))
+  | mat("stone", color=(0.27, 0.26, 0.24), roughness=0.9)

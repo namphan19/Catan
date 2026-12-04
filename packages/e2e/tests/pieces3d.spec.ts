@@ -38,13 +38,15 @@ test('3D board: setup played on a turned board; the 3D button switches to the fl
   const toggle = page.locator('.board-3d-toggle');
   const canvas = page.locator('canvas.board-3d');
   await expect(toggle).toHaveAttribute('aria-pressed', 'true');
-  // Tilted by default; turn it a quarter round and play the whole setup on it (clicks go through
-  // the perspective to the right spots).
+  // Tilted by default; turn it a third of the way round (the turn buttons step by the hex grid's
+  // 60 degrees) and play the whole setup on it (clicks go through the perspective to the right spots).
   const svgTransform = () => page.locator('.board-svg').evaluate((e) => (e as SVGElement).style.transform);
   expect(await svgTransform()).toContain('rotateX(40deg)');
   await page.locator('.board-spin[data-dir="right"]').click();
   await page.locator('.board-spin[data-dir="right"]').click();
-  await expect.poll(svgTransform).toContain('rotateZ(90deg)');
+  await expect.poll(svgTransform).toContain('rotateZ(120deg)');
+  // Number tokens are turned back, so they stay upright on the turned board.
+  expect(await page.locator('.hex-marks').first().getAttribute('transform')).toContain('rotate(-120.000)');
   await playSetupUntilRoll(page);
 
   // 4 settlements + 4 cities + 8 roads, all drawn in 3D.
@@ -96,3 +98,40 @@ for (const [file, shot, minimum, kinds] of [
     expect(errors()).toEqual([]);
   });
 }
+
+// The terrain board (docs/research/3D_MAP_SURVEY.md, phases 2-4): the island drawn by three.js
+// under the SVG layers (thick tiles, sand bed, water, props), the SVG keeping only its tokens and
+// click targets. The table's menu switches to the light board (the 2D tile art tilted) and back.
+test('terrain board: tiles, water and props in 3D; the menu switches to the light board', async ({ page }, testInfo) => {
+  test.setTimeout(90_000);
+  const errors = captureErrors(page);
+  await load(page, 'city-game.json');
+  const wrap = page.locator('.board-wrap');
+  const terrain = page.locator('canvas.board-terrain');
+  await expect(wrap).toHaveAttribute('data-detail', 'full');
+  await expect(terrain).toHaveCount(1);
+  // Props stand on the land tiles (some step aside for the pieces).
+  await expect.poll(async () => Number(await terrain.getAttribute('data-props'))).toBeGreaterThan(30);
+  // The SVG drops its own tile art and sea, keeps the number tokens.
+  const art = await page.locator('.board-svg-base .hex-art').evaluateAll((els) => els.map((e) => getComputedStyle(e).visibility));
+  expect(art.length).toBeGreaterThan(0);
+  expect(new Set(art)).toEqual(new Set(['hidden']));
+  await expect(page.locator('.board-svg-base .token-disc').first()).toBeVisible();
+  await clearHover(page);
+  await page.waitForTimeout(500);
+  await page.screenshot({ path: shotPath('board3d-terrain.png', testInfo.project.name) });
+
+  // Light board: no terrain layer, the tile art is back; remembered.
+  const detail = page.locator('.btn-detail3d');
+  await page.locator('.topbar-menu-btn').click();
+  await expect(detail).toHaveAttribute('data-detail', 'full');
+  await detail.click();
+  await expect(wrap).toHaveAttribute('data-detail', 'lite');
+  await expect(terrain).toHaveCount(0);
+  await expect(page.locator('.board-svg-base .hex-art').first()).toBeVisible();
+  expect(await page.evaluate(() => localStorage.getItem('boschtan.board3d'))).toBe('lite');
+  await page.locator('.topbar-menu-btn').click();
+  await detail.click();
+  await expect(wrap).toHaveAttribute('data-detail', 'full');
+  expect(errors()).toEqual([]);
+});

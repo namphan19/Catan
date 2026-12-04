@@ -152,3 +152,27 @@ export function cssTransform(spin: number, tilt: number, zoom: number): string |
   if (!spin && !tilt && zoom === 1) return undefined;
   return `rotateX(${tilt}deg) rotateZ(${spin}deg) scale(${zoom})`;
 }
+
+/**
+ * The largest zoom (at most `max`) of the 3D board at which every point (board units) still lands
+ * inside the SVG box, `margin` px in, seen at this tilt with no turn, pan or zoom. Binary search:
+ * the projected size grows with the zoom.
+ */
+export function fitZoom(box: Box, ext: Extent, pts: readonly (readonly [number, number])[], tilt: number, max: number, margin = 6): number {
+  const fits = (zoom: number) => {
+    const v: BoardView = { ...box, ext, tf: { s: 1, tx: 0, ty: 0 }, spin: 0, tilt, zoom };
+    return pts.every(([x, y]) => {
+      const [sx, sy] = boardToScreen(v, x, y);
+      return sx >= box.bx + margin && sx <= box.bx + box.bw - margin && sy >= box.by + margin && sy <= box.by + box.bh - margin;
+    });
+  };
+  if (!box.bw || !box.bh || pts.length === 0 || fits(max)) return max;
+  let lo = 0.6;
+  let hi = max;
+  for (let i = 0; i < 14; i++) {
+    const mid = (lo + hi) / 2;
+    if (fits(mid)) lo = mid;
+    else hi = mid;
+  }
+  return lo;
+}

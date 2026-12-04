@@ -41,14 +41,17 @@ import { art2dUrl, useAssets } from './assets';
 import { hexAt, isCoarsePointer, nearestSpot, snapRadiusPx, spotsBox, swallowNextClick } from './interact';
 import { useI18n } from '../i18n';
 import { GameIcon } from '../ui/GameIcon';
-import { readPieces3D, writePieces3D } from './pieces3d/mode';
+import { readPieces3D, SEA_LEVEL, useDetail3D, writePieces3D } from './pieces3d/mode';
 import type { Pieces3DStatus, View3D } from './pieces3d/Pieces3D';
-import { cssTransform, PERSPECTIVE, screenToBoard, screenToView, type BoardView, type Box, type Tf } from './projection';
+import type { TerrainStatus } from './pieces3d/Terrain3D';
+import { cssTransform, fitZoom, PERSPECTIVE, screenToBoard, screenToView, type BoardView, type Box, type Tf } from './projection';
+import { OrientContext, type Orient } from './orient';
 import { Pieces3DContext, Pieces3DStore } from './pieces3d/registry';
 import './interact.css';
 
 // three.js + the models load only when the 3D pieces are on (own chunk).
 const Pieces3D = lazy(() => import('./pieces3d/Pieces3D'));
+const Terrain3D = lazy(() => import('./pieces3d/Terrain3D'));
 
 /** A piece being dragged to one of `targets` (board spot ids). */
 export interface DragOpts {
@@ -110,6 +113,8 @@ export interface BoardProps {
   controls?: ReactNode;
   /** Imperative access for controls outside the board (drag from a build button). */
   apiRef?: MutableRefObject<BoardApi | null>;
+  /** 3D board: the turn it starts from and goes back to on "fit" (degrees, e.g. the viewer's own side of the table). */
+  homeSpin?: number;
 }
 
 /** How far the sea rectangle extends past the board extent (user units). */
@@ -131,10 +136,12 @@ const FOCUS_MAX_SCALE = 2.2;
 const TILT_DEFAULT = 40;
 const TILT_MIN = 10;
 const TILT_MAX = 62;
-/** Turn per button press, and per px of a mouse drag (degrees). */
-const SPIN_STEP = 45;
+/** Turn per button press (the hex grid's own symmetry, so the grid always lines up with the
+ *  screen again), and per px of a mouse drag (degrees). */
+const SPIN_STEP = 60;
 const ORBIT_PER_PX = 0.35;
-/** The 3D board is drawn this much larger: tilted, it would look shorter than the flat board. */
+/** The 3D board is drawn up to this much larger: tilted, it would look shorter than the flat board.
+ *  Less where the tilted board would not fit (phones): see fitZoom3D. */
 const ZOOM_3D = 1.25;
 const clampTilt = (t: number) => Math.min(TILT_MAX, Math.max(TILT_MIN, t));
 
@@ -178,6 +185,7 @@ export function Board({
   onHarbor,
   controls,
   apiRef,
+  homeSpin = 0,
 }: BoardProps) {
   const { t } = useI18n();
   const graph = useMemo(() => getBoardGraph(layout), [layout]);
@@ -219,10 +227,25 @@ export function Board({
   const [p3dStatus, setP3dStatus] = useState<Pieces3DStatus | 'loading'>('loading');
   const show3d = p3dOn && p3dStatus === 'ready';
   const view3d = p3dOn && p3dStatus !== 'failed';
-  const [orbit, setOrbit] = useState({ spin: 0, tilt: TILT_DEFAULT });
+  // The terrain board (docs/research/3D_MAP_SURVEY.md, phase 2): the island itself in 3D under the
+  // base SVG, which then drops its own sea and tile art. "lite" detail (menu), a failed WebGL layer
+  // or a device too slow for it keeps the tilted 2D art.
+  const detail = useDetail3D();
+  const [terrainStatus, setTerrainStatus] = useState<TerrainStatus | 'loading'>('loading');
+  const terrainOn = view3d && detail === 'full' && terrainStatus !== 'failed';
+  const terrainShown = terrainOn && terrainStatus === 'ready';
+  const [motionOk] = useState(() => !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches);
+  // A device that cannot keep the water moving smoothly gets calm water (for the rest of the visit).
+  const [calm, setCalm] = useState(false);
+  const onTerrainStatus = useCallback((st: TerrainStatus) => (st === 'slow' ? setCalm(true) : setTerrainStatus(st)), []);
+  // Off (2D or lite) starts the terrain afresh next time; a device found too slow stays on lite
+  // until the detail is chosen again.
+  useEffect(() => {
+    if (!view3d || detail !== 'full') setTerrainStatus((st) => (st === 'failed' ? st : 'loading'));
+  }, [view3d, detail]);
+  const [orbit, setOrbit] = useState({ spin: homeSpin, tilt: TILT_DEFAULT });
   const spin = view3d ? orbit.spin : 0;
   const tilt = view3d ? orbit.tilt : 0;
-  const zoom3 = view3d ? ZOOM_3D : 1;
   const orbitRef = useRef(orbit);
   orbitRef.current = orbit;
   // Layout boxes of the wrap and the SVG layers in it (the HUD insets the SVG box), untransformed.
@@ -249,7 +272,33 @@ export function Board({
     ro.observe(svg);
     return () => ro.disconnect();
   }, []);
+  // Sea frame (PO request): one ring of sea tiles all around the island, like the frame of a
+  // physical board, so the map reads as one rounded board. Harbors are tiles of this ring
+  // (Harbor draws its jetties + medallion on top). The sand bed spans island + ring, so every
+  // tile, land or sea, shows the same seam.
+  const seaRing = useMemo(() => {
+    const land = new Set(board.hexes.map((h) => `${h.q},${h.r}`));
+    const ring = new Map<string, { q: number; r: number }>();
+    const dirs = [[1, 0], [1, -1], [0, -1], [-1, 0], [-1, 1], [0, 1]];
+    for (const h of board.hexes)
+      for (const [dq, dr] of dirs) {
+        const q = h.q + dq;
+        const r = h.r + dr;
+        const k = `${q},${r}`;
+        if (!land.has(k)) ring.set(k, { q, r });
+      }
+    return [...ring.values()];
+  }, [board]);
+  // How much larger the tilted board is drawn: ZOOM_3D, or less where the map and its harbor
+  // medallions would not fit the screen at the default tilt (phones: the harbors on the left and
+  // right were cut off). The rest of the sea frame is water and may run off the screen.
+  const zoom3 = useMemo(() => {
+    if (!view3d || !box) return 1;
+    const harbors = board.harbors.map((hb) => harborTileCentre(graph, hb.edge, isLand));
+    return fitZoom3D(box, ext, board.hexes, harbors);
+  }, [view3d, box, ext, board, graph, isLand]);
   const view: View3D | null = useMemo(() => (box && box.bw ? { ...box, ext, tf, spin, tilt, zoom: zoom3 } : null), [box, ext, tf, spin, tilt, zoom3]);
+  const orient = useMemo<Orient>(() => ({ spin, tilt }), [spin, tilt]);
   const viewRef = useRef(view);
   viewRef.current = view;
   /** The board view right now. */
@@ -284,6 +333,14 @@ export function Board({
     orbitAnim.current = requestAnimationFrame(step);
   };
   useEffect(() => stopOrbitAnim, []);
+  // A new home side (e.g. the viewer's seat became known): turn there.
+  const homeRef = useRef(homeSpin);
+  useEffect(() => {
+    if (homeRef.current === homeSpin) return;
+    homeRef.current = homeSpin;
+    orbitTo({ spin: homeSpin, tilt: orbitRef.current.tilt });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [homeSpin]);
   const spinBy = (d: number) => {
     const from = orbitGoal.current ?? orbitRef.current;
     orbitTo({ spin: Math.round((from.spin + d) / SPIN_STEP) * SPIN_STEP, tilt: from.tilt });
@@ -741,24 +798,6 @@ export function Board({
   const seaOk = useAssets([seaPath])[seaPath];
   const seaTile = SIZE * 8.4;
 
-  // Sea frame (PO request): one ring of sea tiles all around the island, like the frame of a
-  // physical board, so the map reads as one rounded board. Harbors are tiles of this ring
-  // (Harbor draws its jetties + medallion on top). The sand bed spans island + ring, so every
-  // tile, land or sea, shows the same seam.
-  const seaRing = useMemo(() => {
-    const land = new Set(board.hexes.map((h) => `${h.q},${h.r}`));
-    const ring = new Map<string, { q: number; r: number }>();
-    const dirs = [[1, 0], [1, -1], [0, -1], [-1, 0], [-1, 1], [0, 1]];
-    for (const h of board.hexes)
-      for (const [dq, dr] of dirs) {
-        const q = h.q + dq;
-        const r = h.r + dr;
-        const k = `${q},${r}`;
-        if (!land.has(k)) ring.set(k, { q, r });
-      }
-    return [...ring.values()];
-  }, [board]);
-
   // Every hex carrying the inspected hex's number lights up (display only).
   const sameNumber = useMemo(() => {
     if (!inspect) return [];
@@ -790,13 +829,21 @@ export function Board({
 
   return (
     <BoardCtx.Provider value={api}>
+      <OrientContext.Provider value={orient}>
       <Pieces3DContext.Provider value={p3dCtx}>
         <div
-          className={`board-wrap${view3d ? ' board-wrap-3d' : ''}`}
+          className={`board-wrap${view3d ? ' board-wrap-3d' : ''}${terrainShown ? ' board-wrap-terrain' : ''}`}
           ref={wrapRef}
           style={view3d ? { perspective: `${PERSPECTIVE}px` } : undefined}
+          data-detail={view3d ? (terrainShown ? 'full' : 'lite') : undefined}
+          data-motion={terrainShown ? (motionOk && !calm ? 'on' : 'calm') : undefined}
         >
           {focusOwner && <style>{focusCss(focusOwner)}</style>}
+          {terrainOn && view && (
+            <Suspense fallback={null}>
+              <Terrain3D hexes={board.hexes} ring={seaRing} view={view} animate={motionOk && !calm} store={p3dOn ? p3dStore : null} onStatus={onTerrainStatus} />
+            </Suspense>
+          )}
           {/* Two SVG layers with the same viewBox and transform: the board itself below, the pieces,
               highlights and click targets above, so the 3D pieces' canvas can sit in between. */}
           <svg
@@ -824,7 +871,8 @@ export function Board({
               {/* Sand bed under every tile (island + sea ring): tiles are drawn a little smaller
                   than their cell (HexTile TILE_GAP), so this shows as a seam between neighbours. */}
               <g className="board-bed" style={{ filter: 'drop-shadow(0 3px 4px rgba(27, 21, 18, 0.45))' }}>
-                {[...board.hexes, ...seaRing].map((h) => (
+                {/* 3D: the sea hexes inside a scenario map get no bed, so the islands stand out. */}
+                {[...(view3d ? board.hexes.filter((h) => h.terrain !== 'sea') : board.hexes), ...seaRing].map((h) => (
                   <polygon key={`bed-${h.q},${h.r}`} points={hexPoints(h.q, h.r)} fill="#CDB27C" stroke="#CDB27C" strokeWidth={1.5} pointerEvents="none" />
                 ))}
               </g>
@@ -844,6 +892,8 @@ export function Board({
               <g className="board-ground" ref={setGroundG} />
             </g>
           </svg>
+          {/* Haze towards the horizon, stronger the more the board tilts. */}
+          {view3d && tilt > 15 && <div className="board-horizon" aria-hidden="true" style={{ opacity: Math.min(1, (tilt - 15) / 40) }} />}
           {view3d && view && (
             <Suspense fallback={null}>
               <Pieces3D
@@ -851,6 +901,8 @@ export function Board({
                 view={view}
                 focusOwner={focusOwner}
                 onStatus={setP3dStatus}
+                shadows
+                seaLevel={terrainShown ? SEA_LEVEL : 0}
               />
             </Suspense>
           )}
@@ -969,7 +1021,7 @@ export function Board({
           </svg>
           {ghostLayerOn && view && (
             <Suspense fallback={null}>
-              <Pieces3D store={ghostStore} view={view} onStatus={setGhostLayer} className="board-3d-ghost" />
+              <Pieces3D store={ghostStore} view={view} onStatus={setGhostLayer} className="board-3d-ghost" seaLevel={terrainShown ? SEA_LEVEL : 0} />
             </Suspense>
           )}
           {inspect && renderInspect && (
@@ -1021,7 +1073,8 @@ export function Board({
                 stopAnim();
                 savedTf.current = null;
                 setTf({ s: 1, tx: 0, ty: 0 });
-                if (view3d) orbitTo({ spin: Math.round(orbitRef.current.spin / 360) * 360, tilt: TILT_DEFAULT });
+                // Back to the home side by the shortest way round.
+                if (view3d) orbitTo({ spin: homeSpin + Math.round((orbitRef.current.spin - homeSpin) / 360) * 360, tilt: TILT_DEFAULT });
               }}
               aria-label={t('board_reset')}
             >
@@ -1030,6 +1083,7 @@ export function Board({
           </div>
         </div>
       </Pieces3DContext.Provider>
+      </OrientContext.Provider>
     </BoardCtx.Provider>
   );
 }
@@ -1042,6 +1096,21 @@ function SpinIcon({ mirror = false }: { mirror?: boolean }) {
       <path d="M18.5 3.5v4.5H14" fill="none" stroke="currentColor" strokeWidth={2.4} strokeLinecap="round" strokeLinejoin="round" />
     </svg>
   );
+}
+
+/** fitZoom for the 3D board: the sea frame's outer corners must stay on screen at the default tilt. */
+/** Zoom of the 3D board that keeps every hex of the map and every harbor medallion on the screen. */
+function fitZoom3D(box: Box, ext: BoardView['ext'], hexes: readonly { q: number; r: number }[], harbors: readonly { x: number; y: number }[]): number {
+  const pts: [number, number][] = [];
+  for (const h of hexes)
+    for (const pair of hexPoints(h.q, h.r).split(' ')) {
+      const [x, y] = pair.split(',').map(Number);
+      pts.push([x, y]);
+    }
+  // A medallion (radius 0.4 hex, drawn upright: a little taller on the tilted board).
+  const m = SIZE * 0.5;
+  for (const c of harbors) pts.push([c.x - m, c.y - m], [c.x + m, c.y - m], [c.x - m, c.y + m], [c.x + m, c.y + m]);
+  return fitZoom(box, ext, pts, TILT_DEFAULT, ZOOM_3D);
 }
 
 /** Fade the pieces of everyone but `owner` (player ids are plain "p1"… but quote them safely). */

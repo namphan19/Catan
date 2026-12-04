@@ -1,0 +1,5 @@
+# Wheat sheaf (field): a stook of stalks, waisted where a cord ties it, flaring into the ears.
+sheaf = revolve([(0.034, 0), (0.03, 0.02), (0.021, 0.058), (0.018, 0.074), (0.027, 0.1), (0.037, 0.124), (0.022, 0.142), (0, 0.148)], segs=9)
+  | mat("straw", color=(0.72, 0.43, 0.075), roughness=0.85)
+cord = torus(0.0185, 0.0055, segs=9) | move(0, 0, 0.068)
+  | mat("cord", color=(0.2, 0.09, 0.035), roughness=0.9)
