@@ -188,7 +188,7 @@ nước có cảng, 3D vẫn mặc định trên điện thoại, góc nhìn the
 |---|---|---|
 | 1. Sửa nhanh | Token số, huy hiệu cảng, nhãn và badge luôn đứng thẳng và đọc được ở mọi góc xoay (`upright`). Nút xoay bước 60°, khi chơi online mỗi ghế nhìn từ phía mình (`seatSpin`). Đèn gắn theo bàn, quân cờ đổ bóng thật lên mặt bàn. Zoom 3D tự canh theo hình chiếu của cả map kèm vòng biển, nên trên điện thoại 390 px không cảng nào bị cắt. Có lớp mờ chân trời đậm dần theo độ nghiêng | `board/orient.tsx`, `Board.tsx`, `projection.ts` (`fitZoom`), `pieces3d/Pieces3D.tsx`, `table/GameTable.tsx` |
 | 2–3. Địa hình 3D | Đảo được vẽ bằng three.js trong một canvas nằm **dưới** lớp SVG: ô đất là lăng trụ lục giác vát cạnh (mặt trên dán đúng tranh `.webp`), đặt trên nền cát. Biển thấp hơn, có shader nước (hai lớp texture trôi, vùng nước nông sáng dần về phía bờ, bọt sóng quanh bờ). Áp dụng cho map cơ bản, Strongholds, Tidelands (biển trong map thành nước thật) và Highlands. Mặt trên ô đất nằm đúng mặt phẳng SVG, nên click, highlight và e2e cũ chạy nguyên. Thuyền nổi ở mực nước biển | `pieces3d/Terrain3D.tsx`, `pieces3d/terrainGeom.ts`, `pieces3d/frame.ts` |
-| 4. Diorama | 6 đạo cụ làm bằng Forma: thông, cây tán tròn, cừu, bó lúa, chồng gạch, tảng đá (`tools/forma/props/`). Chúng được vẽ bằng `InstancedMesh` ở vành giữa của ô, vị trí cố định theo toạ độ ô. Đạo cụ nào vướng quân cờ (nhà, đường, kẻ cướp, xe hàng...) thì tự ẩn đi. Đạo cụ đổ bóng lên ô. Có bóng mây trôi chậm. Trong menu có mục **"Chi tiết bàn 3D: đầy đủ / gọn nhẹ"**; mức gọn nhẹ là bàn 2.5D của giai đoạn 1 | `pieces3d/props.ts`, `table/TopBar.tsx`, `pieces3d/mode.ts` |
+| 4. Diorama | 5 loại đạo cụ: thông, cừu, bó lúa, tảng đá (mô hình Tripo, `models/props/tripo/`) và chồng gạch (Forma, `tools/forma/props/`). Ô sa mạc để trống. Chúng được vẽ bằng `InstancedMesh` ở vành giữa của ô, vị trí cố định theo toạ độ ô. Đạo cụ nào vướng quân cờ (nhà, đường, kẻ cướp, xe hàng...) thì tự ẩn đi. Đạo cụ đổ bóng lên ô. Có bóng mây trôi chậm. Trong menu có mục **"Chi tiết bàn 3D: đầy đủ / gọn nhẹ"**; mức gọn nhẹ là bàn 2.5D của giai đoạn 1 | `pieces3d/props.ts`, `table/TopBar.tsx`, `pieces3d/mode.ts` |
 
 Tự hạ cấp: máy không có WebGL thì dùng bàn gọn nhẹ. Máy không giữ nổi chuyển động (khung hình trung vị trên
 55 ms) thì nước và mây đứng yên. Khi bật `prefers-reduced-motion` thì cũng không có chuyển động. Trong e2e có
@@ -197,16 +197,23 @@ thêm test `terrain board` và ảnh `docs/qa/screenshots/board3d-terrain.png`.
 Thử nghiệm Tripo (PO 2026-12-04): dùng prompt chữ tạo ảnh một con cừu, rồi đưa ảnh đó cho Tripo image-to-3D.
 File GLB Tripo trả về chỉ có hình khối, không có màu hay texture, và nặng 1,9 triệu tam giác (46 MB). Em đã
 giảm còn khoảng 5 nghìn tam giác bằng glTF-Transform và meshoptimizer, tự tô màu theo vùng (lông kem, mặt và
-chân xám đậm), rồi đưa về cùng cỡ với đạo cụ Forma. Kết quả nằm ở `models/props/tripo/sheep.glb` (138 KB),
-xem trong game bằng `?props=tripo`. Ảnh so sánh: `docs/research/3d-map/07-sheep-forma-vs-tripo.jpg`.
+chân xám đậm), rồi đưa về cùng cỡ với đạo cụ Forma. Bản thử này nặng 138 KB, nay đã thay bằng bản có texture bên dưới.
+Ảnh so sánh: `docs/research/3d-map/07-sheep-forma-vs-tripo.jpg`.
 
 Sau đó PO gửi bản GLB có texture: 5 triệu tam giác, 139 MB, gồm ảnh màu, normal map và roughness. Em thử
-nguyên bản, không giảm tam giác (`?props=tripo-full`). File này không đưa vào git vì GitHub chặn file trên 100 MB;
-muốn thử thì chép nó vào `models/props/tripo-full/sheep.glb`. Đo trên máy ảo không có GPU: bộ nhớ JS lên 441 MB,
+nguyên bản, không giảm tam giác. File này không đưa vào git vì GitHub chặn file trên 100 MB.
+Đo trên máy ảo không có GPU: bộ nhớ JS lên 441 MB,
 mỗi khung hình mất tới 8 giây, trang gần như đơ (bản Forma chỉ 14 MB và khoảng 6 khung/giây trên cùng máy).
-Bản giảm còn 10 nghìn tam giác vẫn giữ texture và normal map (`?props=tripo-tex`, 1,7 MB, tốc độ như Forma).
+Bản giảm còn 10 nghìn tam giác vẫn giữ texture và normal map (1,7 MB, tốc độ như Forma).
 Nhìn trong bàn, bản này không khác bản nguyên bản. Cái làm con cừu đẹp hơn là texture, không phải số tam giác.
 Ảnh: `docs/research/3d-map/08-sheep-tripo-full.jpg`.
+
+Kết quả (PO 2026-12-04): PO chọn dùng Tripo cho thông, bó lúa, tảng đá và cừu, bỏ hẳn cây tán tròn (ảnh tạo ra
+cứ bị dẹt như miếng gỗ cắt hình), và để trống ô sa mạc. Rừng rậm và vườn cây dùng cây thông nhuộm màu. Script
+`tools/art/tripo-prop.mjs` xử lý file GLB Tripo: giảm còn 5–8 nghìn tam giác, chỉ giữ ảnh màu 512 px (bỏ normal
+map và roughness vì đạo cụ vẽ bằng vật liệu Lambert), đặt đứng trên mặt đất đúng cỡ, rồi nén toạ độ. Mỗi file
+còn 130–180 KB. Quy trình và các prompt ở `tools/art/README.md`. Chồng gạch vẫn dùng Forma. Muốn so với bản
+Forma cũ thì mở game với `?props=forma`. Ảnh so sánh: `docs/research/3d-map/09-props-forma-vs-tripo.jpg`.
 
 Chưa làm, để lần sau:
 - Token và cảng 3D (đồng xu, phao nổi), khung bàn gỗ. Hiện token vẫn là SVG nằm trên địa hình, như vậy

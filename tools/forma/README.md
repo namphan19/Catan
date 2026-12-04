@@ -27,16 +27,19 @@ Terrain props (`props/*.forma` -> `models/props/*.glb`, previews in `docs/forma/
 standing on the land tiles of the terrain board (`packages/client/src/board/pieces3d/props.ts` says
 which terrain gets which, how many and where). They are drawn many times over (instanced), so they
 are low-poly and faceted, with no bevels and no outline; their colours are tinted per terrain in the
-game.
+game. The desert gets none.
+
+Since 2026-12-04 the game shows the **Tripo** models of the pine, sheep, sheaf and rock
+(`models/props/tripo/`, made by `tools/art/tripo-prop.mjs`, see `tools/art/README.md`); only the
+bricks are still Forma's. `?props=forma` shows the Forma models below instead, to compare.
 
 | file | prop | on |
 |---|---|---|
-| `props/pine.forma` | pine: trunk and three stacked cones | forest, wilds (darker) |
-| `props/oak.forma` | leafy tree: trunk under three balls | grove, jungle, one per meadow |
+| `props/pine.forma` | pine: trunk and three stacked cones | forest, wilds (darker), grove (lighter), jungle |
 | `props/sheep.forma` | sheep: woolly body, dark head and legs | meadow |
 | `props/sheaf.forma` | wheat sheaf: a tied stook | field |
 | `props/bricks.forma` | brick stack: three bricks, two across on top | clay pit |
-| `props/rock.forma` | two boulders | quarry, waste (sandstone), gold mine (ore) |
+| `props/rock.forma` | two boulders | quarry, gold mine (ore) |
 
 Rules the scripts follow, so the pieces stay geometrically clean and symmetric:
 

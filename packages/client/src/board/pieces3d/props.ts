@@ -1,7 +1,9 @@
 // Terrain props of the 3D board (docs/research/3D_MAP_SURVEY.md, phase 4: the diorama): small
 // models standing on the land tiles (pines in the forest, sheep on the meadow, sheaves on the
-// field, bricks at the clay pit, boulders in the quarry...), built with Forma from
-// tools/forma/props/*.forma and drawn by Terrain3D, many at a time (instanced).
+// field, bricks at the clay pit, boulders in the quarry...), drawn by Terrain3D, many at a time
+// (instanced). Pines, sheep, sheaves and boulders are Tripo models (a generated image made 3D,
+// textured, brought to the board by tools/art/tripo-prop.mjs); the bricks are built with Forma
+// (tools/forma/props/*.forma).
 //
 // Where they stand: a ring between the number token and the hex's edges and corners, at spots
 // that come out the same for a hex on every screen (seeded by its coordinates). A prop that would
@@ -14,7 +16,7 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { SIZE } from '../geom';
 import type { Registered } from './registry';
 
-export const PROPS = ['pine', 'oak', 'sheep', 'sheaf', 'rock', 'bricks'] as const;
+export const PROPS = ['pine', 'sheep', 'sheaf', 'rock', 'bricks'] as const;
 export type PropName = (typeof PROPS)[number];
 
 interface Rule {
@@ -27,20 +29,16 @@ interface Rule {
   size?: number;
 }
 
-/** The props of each terrain (terrains not listed get none: sea, mist, village, fishery). */
+/** The props of each terrain (terrains not listed get none: desert, sea, mist, village, fishery). */
 const RULES: Record<string, Rule[]> = {
   forest: [{ prop: 'pine', n: 5 }],
   wilds: [{ prop: 'pine', n: 4, tint: '#8fa88a', size: 1.1 }],
-  grove: [{ prop: 'oak', n: 3, tint: '#d8f0a8' }],
-  jungle: [{ prop: 'oak', n: 4, tint: '#9fc28f', size: 1.1 }],
-  meadow: [
-    { prop: 'sheep', n: 3, size: 0.9 },
-    { prop: 'oak', n: 1, size: 0.85 },
-  ],
+  grove: [{ prop: 'pine', n: 3, tint: '#e6f4c4', size: 0.9 }],
+  jungle: [{ prop: 'pine', n: 4, tint: '#9fc28f', size: 1.1 }],
+  meadow: [{ prop: 'sheep', n: 4, size: 0.9 }],
   field: [{ prop: 'sheaf', n: 4, size: 0.9 }],
   claypit: [{ prop: 'bricks', n: 2 }],
   quarry: [{ prop: 'rock', n: 3 }],
-  waste: [{ prop: 'rock', n: 2, tint: '#f2cf98', size: 0.9 }],
   goldmine: [{ prop: 'rock', n: 2, tint: '#f6d36a' }],
 };
 
@@ -153,44 +151,25 @@ export interface PropPart {
 const loaded = new Map<PropName, Promise<PropPart[] | null>>();
 
 /**
- * Trial (PO 2026-12-04): props modelled by Tripo from a generated image instead of Forma.
- * `?props=tripo`: models/props/tripo/ (simplified, painted by us); `?props=tripo-tex`:
- * models/props/tripo-tex/ (Tripo's textured model simplified to ~10k triangles, its texture kept);
- * `?props=tripo-full`: models/props/tripo-full/ (Tripo's textured model untouched: millions of
- * triangles, 140 MB, kept out of git: copy it there by hand to try).
- * A Tripo model comes in its own size: it is brought to the Forma prop's length (TRIPO_LEN, hex
- * radii) and stood on the ground.
+ * The props modelled by Tripo (models/props/tripo/, already at their size and standing on the
+ * ground: tools/art/tripo-prop.mjs). `?props=forma` shows the Forma models instead, to compare.
  */
-const TRIPO_LEN: Partial<Record<PropName, number>> = { sheep: 0.13 };
-function tripoDir(name: PropName): string | null {
+const TRIPO: ReadonlySet<PropName> = new Set(['pine', 'sheep', 'sheaf', 'rock']);
+function modelUrl(name: PropName): string {
+  let forma = false;
   try {
-    const v = new URLSearchParams(window.location.search).get('props');
-    return TRIPO_LEN[name] && (v === 'tripo' || v === 'tripo-tex' || v === 'tripo-full') ? v : null;
+    forma = new URLSearchParams(window.location.search).get('props') === 'forma';
   } catch {
-    return null;
+    // no window (tests): the default models
   }
-}
-
-/** Matrix that centres the parts on the ground point, base on the ground, `len` long. */
-function normalise(parts: PropPart[], len: number): THREE.Matrix4 {
-  const box = new THREE.Box3();
-  for (const p of parts) {
-    p.geometry.computeBoundingBox();
-    box.union(p.geometry.boundingBox!.clone().applyMatrix4(p.matrix));
-  }
-  const size = box.getSize(new THREE.Vector3());
-  const k = len / Math.max(size.x, size.z);
-  const c = box.getCenter(new THREE.Vector3());
-  return new THREE.Matrix4().makeScale(k, k, k).multiply(new THREE.Matrix4().makeTranslation(-c.x, -box.min.y, -c.z));
+  return TRIPO.has(name) && !forma ? `/assets/models/props/tripo/${name}.glb` : `/assets/models/props/${name}.glb`;
 }
 
 /** The parts of a prop model (cached; null when it cannot load: the board then goes without it). */
 export function loadProp(name: PropName): Promise<PropPart[] | null> {
   let p = loaded.get(name);
   if (!p) {
-    const dir = tripoDir(name);
-    const url = dir ? `/assets/models/props/${dir}/${name}.glb` : `/assets/models/props/${name}.glb`;
-    p = new GLTFLoader().loadAsync(url).then(
+    p = new GLTFLoader().loadAsync(modelUrl(name)).then(
       (gltf) => {
         const parts: PropPart[] = [];
         gltf.scene.updateMatrixWorld(true);
@@ -200,22 +179,14 @@ export function loadProp(name: PropName): Promise<PropPart[] | null> {
           const src = Array.isArray(mesh.material) ? mesh.material[0] : mesh.material;
           // Lambert, as the tiles: the same light, cheap.
           const std = src as THREE.MeshStandardMaterial;
-          // Forma models: one flat colour per part, faceted. Tripo models: painted vertex
-          // colours (or a texture), smooth.
-          const painted = !!mesh.geometry.getAttribute('color') || !!std.map;
+          // Forma models: one flat colour per part, faceted. Tripo models: a texture, smooth.
           const material = new THREE.MeshLambertMaterial({
             color: std.color ?? 0xffffff,
             map: std.map ?? null,
-            normalMap: std.normalMap ?? undefined,
-            vertexColors: !!mesh.geometry.getAttribute('color'),
-            flatShading: !painted,
+            flatShading: !std.map,
           });
           parts.push({ geometry: mesh.geometry, material, matrix: mesh.matrixWorld.clone() });
         });
-        if (dir) {
-          const n = normalise(parts, TRIPO_LEN[name]!);
-          for (const part of parts) part.matrix.premultiply(n);
-        }
         return parts;
       },
       () => {
