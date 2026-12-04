@@ -2,7 +2,8 @@
 // three.js in a canvas UNDER the base SVG layer. Each land hex is a low bevelled tile whose top face
 // carries the same painted art as the 2D board (art2d/terrain), on a sand bed, rising out of water
 // that lies a little lower: the shallows of the sea frame and of the sea inside scenario maps are
-// lighter, the surf breaks along the coast.
+// lighter, the surf breaks along the coast. Props stand on the tiles (props.ts: pines, sheep,
+// sheaves...) and cast shadows; cloud shadows drift over the board while the water moves.
 //
 // The land tiles' tops lie exactly on the plane the SVG layers are drawn on (frame.ts), so the
 // number tokens, harbors, highlights and every click target of the SVG keep matching the board
@@ -19,6 +20,8 @@ import { art2dUrl } from '../assets';
 import { TERRAIN_COLORS } from '../../ui/colors';
 import type { BoardView } from '../projection';
 import { BoardFrame, fitCamera, reducedMotion, releaseRenderer, rendererFor, SUN } from './frame';
+import { hiddenBy, loadProp, propsOfHex, type PropName, type PropSpot } from './props';
+import type { Pieces3DStore, Registered } from './registry';
 import { bedGeometry, TERRAIN, tileGeometry, waterMask, type Cell, type MaskRect } from './terrainGeom';
 
 export type TerrainStatus = 'ready' | 'failed' | 'slow';
@@ -37,6 +40,8 @@ export interface Terrain3DProps {
   view: BoardView;
   /** Ambient motion (the water); off for reduced motion. */
   animate?: boolean;
+  /** The pieces on the board (the 3D layer's registry): props step aside for them. */
+  store?: Pieces3DStore | null;
   onStatus: (s: TerrainStatus) => void;
 }
 
@@ -133,9 +138,50 @@ function averageColour(t: THREE.Texture | null, fallback: string): THREE.Color {
   return new THREE.Color().setRGB(r / n / 255, gg / n / 255, b / n / 255, THREE.SRGBColorSpace);
 }
 
+/** Soft cloud blots on a seamless square (alpha in the green channel), for the drifting cloud shadows. */
+function cloudTexture(): THREE.Texture {
+  const N = 256;
+  const c = document.createElement('canvas');
+  c.width = c.height = N;
+  const g = c.getContext('2d')!;
+  g.fillStyle = '#000';
+  g.fillRect(0, 0, N, N);
+  let seed = 7;
+  const rand = () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646;
+  for (let i = 0; i < 9; i++) {
+    const x = rand() * N;
+    const y = rand() * N;
+    const r = N * (0.1 + rand() * 0.12);
+    // Each blot is drawn at its wrapped copies too, so the square tiles without a seam.
+    for (const ox of [-N, 0, N]) {
+      for (const oy of [-N, 0, N]) {
+        const grad = g.createRadialGradient(x + ox, y + oy, 0, x + ox, y + oy, r);
+        grad.addColorStop(0, 'rgba(255,255,255,0.9)');
+        grad.addColorStop(0.55, 'rgba(255,255,255,0.45)');
+        grad.addColorStop(1, 'rgba(255,255,255,0)');
+        g.fillStyle = grad;
+        g.fillRect(x + ox - r, y + oy - r, 2 * r, 2 * r);
+      }
+    }
+  }
+  const t = new THREE.CanvasTexture(c);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  return t;
+}
+
 interface Events {
   status: (s: TerrainStatus) => void;
 }
+
+/** The props of one kind on the board: one instanced mesh per part of its model. */
+interface PropGroup {
+  spots: PropSpot[];
+  /** Each spot's matrix in board model space (before the part's own placement). */
+  base: THREE.Matrix4[];
+  meshes: { mesh: THREE.InstancedMesh; part: THREE.Matrix4 }[];
+}
+
+const HIDDEN = new THREE.Matrix4().makeScale(0, 0, 0);
 
 class TerrainScene {
   private readonly renderer: THREE.WebGLRenderer;
@@ -153,6 +199,12 @@ class TerrainScene {
   private readonly owned: { dispose(): void }[] = [this.tileGeo];
   private water: THREE.Mesh | null = null;
   private waterMat: THREE.ShaderMaterial | null = null;
+  private readonly clouds: THREE.Mesh;
+  private readonly cloudTex = cloudTexture();
+  private props: PropGroup[] = [];
+  private pieces: Registered[] = [];
+  /** View the shadow map was last drawn for (it is redrawn only when the view or the props change). */
+  private shadowKey = '';
   private build = 0;
   private ready = false;
   private raf = 0;
@@ -171,6 +223,20 @@ class TerrainScene {
     this.scene.add(this.world);
     this.world.add(this.island);
     this.scene.add(this.hemi, this.sun, this.sun.target);
+    // Shadows of the props on the tiles; the sun and the props stay put while the water moves, so
+    // the shadow map is redrawn only when they change.
+    this.renderer.shadowMap.enabled = true;
+    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    this.renderer.shadowMap.autoUpdate = false;
+    this.sun.castShadow = true;
+    this.sun.shadow.mapSize.set(2048, 2048);
+    this.sun.shadow.bias = -0.0005;
+    // Cloud shadows: a see-through dark sheet just above the tiles (under the props' tops).
+    const cloudMat = new THREE.MeshBasicMaterial({ color: 0x1c2a36, alphaMap: this.cloudTex, transparent: true, opacity: 0.3, depthWrite: false });
+    this.clouds = new THREE.Mesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), cloudMat);
+    this.clouds.renderOrder = 2;
+    this.clouds.visible = false;
+    this.world.add(this.clouds);
     this.resize();
   }
 
@@ -180,8 +246,15 @@ class TerrainScene {
 
   setAnimate(on: boolean): void {
     this.animate = on && !reducedMotion();
+    this.clouds.visible = this.animate;
     this.slowFrames.length = 0;
     this.invalidate();
+  }
+
+  /** The pieces on the board changed: the props in their way step aside. */
+  setPieces(pieces: Registered[]): void {
+    this.pieces = pieces;
+    this.placeProps();
   }
 
   /** (Re)build the island for these hexes; reports 'ready' once its art has loaded and drawn. */
@@ -275,6 +348,15 @@ class TerrainScene {
     this.water = new THREE.Mesh(waterGeo, this.waterMat);
     this.water.renderOrder = -1;
     this.island.add(this.water);
+    this.clouds.scale.set(span, 1, span);
+    this.clouds.position.set(mask.rect.x + mask.rect.w / 2, 0.6, mask.rect.y + mask.rect.h / 2);
+    this.cloudTex.repeat.set(span / (SIZE * 14), span / (SIZE * 14));
+
+    // Props: loaded after the island shows (the board does not wait for them).
+    void this.buildProps(landHexes.flatMap((h) => {
+      const c = cell(h.q, h.r);
+      return propsOfHex(h.q, h.r, h.terrain, c.x, c.y);
+    }), build);
 
     this.invalidate();
     if (!this.ready) {
@@ -284,11 +366,65 @@ class TerrainScene {
     }
   }
 
+  private async buildProps(spots: PropSpot[], build: number): Promise<void> {
+    const kinds = [...new Set(spots.map((s) => s.prop))];
+    const models = await Promise.all(kinds.map((k) => loadProp(k)));
+    if (this.disposed || build !== this.build) return;
+    const m = new THREE.Matrix4();
+    const q = new THREE.Quaternion();
+    const up = new THREE.Vector3(0, 1, 0);
+    const white = new THREE.Color(1, 1, 1);
+    kinds.forEach((kind: PropName, i) => {
+      const parts = models[i];
+      if (!parts) return;
+      const mine = spots.filter((s) => s.prop === kind);
+      const base = mine.map((s) =>
+        new THREE.Matrix4().compose(new THREE.Vector3(s.x, 0, s.y), q.setFromAxisAngle(up, s.turn), new THREE.Vector3().setScalar(SIZE * s.size)),
+      );
+      const group: PropGroup = { spots: mine, base, meshes: [] };
+      for (const part of parts) {
+        const mesh = new THREE.InstancedMesh(part.geometry, part.material, mine.length);
+        mesh.castShadow = true;
+        mine.forEach((s, j) => {
+          mesh.setMatrixAt(j, m.multiplyMatrices(base[j], part.matrix));
+          mesh.setColorAt(j, s.tint ? new THREE.Color(s.tint) : white);
+        });
+        // The instances spread over the whole island: never culled as one small box.
+        mesh.frustumCulled = false;
+        this.island.add(mesh);
+        this.owned.push(mesh);
+        group.meshes.push({ mesh, part: part.matrix });
+      }
+      this.props.push(group);
+    });
+    this.placeProps();
+  }
+
+  /** Show every prop but those standing in a piece's way. */
+  private placeProps(): void {
+    const m = new THREE.Matrix4();
+    let shown = 0;
+    for (const g of this.props) {
+      const hidden = g.spots.map((s) => hiddenBy(s.x, s.y, this.pieces));
+      shown += hidden.filter((h) => !h).length;
+      for (const { mesh, part } of g.meshes) {
+        hidden.forEach((h, j) => mesh.setMatrixAt(j, h ? HIDDEN : m.multiplyMatrices(g.base[j], part)));
+        mesh.instanceMatrix.needsUpdate = true;
+      }
+    }
+    // For tests: how many props stand on the board.
+    this.canvas.dataset.props = String(shown);
+    this.shadowKey = '';
+    this.invalidate();
+  }
+
   private clearIsland(): void {
     for (const o of [...this.island.children]) this.island.remove(o);
     for (const d of this.owned.splice(1)) d.dispose();
     this.water = null;
     this.waterMat = null;
+    this.props = [];
+    this.shadowKey = '';
   }
 
   invalidate(): void {
@@ -326,11 +462,29 @@ class TerrainScene {
     f.place(this.world);
     this.hemi.position.copy(f.n);
     const centre = f.point(v, v.ext.x + v.ext.w / 2, v.ext.y + v.ext.h / 2, this.v);
+    const radius = 0.5 * Math.hypot(v.ext.w, v.ext.h) * f.k;
     const sunDir = this.sunDir.copy(SUN).applyQuaternion(f.q);
     this.sun.target.position.copy(centre);
-    this.sun.position.copy(centre).addScaledVector(sunDir, 1000);
+    this.sun.position.copy(centre).addScaledVector(sunDir, radius * 2);
     this.sun.target.updateMatrixWorld();
-    if (this.waterMat) this.waterMat.uniforms.uTime.value = this.animate ? (now - this.t0) / 1000 : 0;
+    const o = f.origin;
+    const key = [o.x, o.y, o.z, f.q.x, f.q.y, f.q.z, f.q.w, f.k].map((n) => n.toFixed(4)).join('|');
+    if (key !== this.shadowKey) {
+      this.shadowKey = key;
+      const cam = this.sun.shadow.camera;
+      cam.left = -radius;
+      cam.right = radius;
+      cam.top = radius;
+      cam.bottom = -radius;
+      cam.near = radius * 0.2;
+      cam.far = radius * 4;
+      cam.updateProjectionMatrix();
+      this.sun.shadow.normalBias = SIZE * f.k * 0.004;
+      this.renderer.shadowMap.needsUpdate = true;
+    }
+    const t = this.animate ? (now - this.t0) / 1000 : 0;
+    if (this.waterMat) this.waterMat.uniforms.uTime.value = t;
+    this.cloudTex.offset.set(t * 0.0035, t * 0.0012);
     this.renderer.render(this.scene, this.camera);
   }
 
@@ -340,6 +494,9 @@ class TerrainScene {
     this.raf = 0;
     this.clearIsland();
     this.tileGeo.dispose();
+    this.cloudTex.dispose();
+    this.clouds.geometry.dispose();
+    (this.clouds.material as THREE.Material).dispose();
     releaseRenderer(this.canvas);
   }
 }
@@ -348,7 +505,7 @@ function rectVec(r: MaskRect): THREE.Vector4 {
   return new THREE.Vector4(r.x, r.y, r.w, r.h);
 }
 
-export default function Terrain3D({ hexes, ring, view, animate = false, onStatus }: Terrain3DProps) {
+export default function Terrain3D({ hexes, ring, view, animate = false, store, onStatus }: Terrain3DProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const sceneRef = useRef<TerrainScene | null>(null);
   const viewRef = useRef<BoardView>(view);
@@ -405,6 +562,14 @@ export default function Terrain3D({ hexes, ring, view, animate = false, onStatus
   useEffect(() => {
     sceneRef.current?.setAnimate(animate);
   }, [animate]);
+
+  useEffect(() => {
+    const s = sceneRef.current;
+    if (!s) return;
+    const sync = () => s.setPieces(store ? [...store.items.values()] : []);
+    sync();
+    return store?.subscribe(sync);
+  }, [store]);
 
   return <canvas ref={canvasRef} className="board-terrain" aria-hidden="true" />;
 }

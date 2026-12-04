@@ -1,0 +1,9 @@
+# Pine (forest, wilds): a trunk and three stacked cones, faceted like a turned wooden toy tree.
+# Terrain prop: drawn many times over the tiles (board/pieces3d/props.ts), so few faces and no bevels.
+S = 7
+pine = cone(0.078, 0.022, 0.085, segs=S) | align_z0(0.04)
+  | add(cone(0.062, 0.014, 0.08, segs=S) | align_z0(0.095))
+  | add(cone(0.046, 0.0, 0.085, segs=S) | align_z0(0.148))
+  | mat("needles", color=(0.045, 0.16, 0.05), roughness=0.85)
+trunk = cyl(0.017, 0.06, segs=S) | align_z0(0)
+  | mat("bark", color=(0.2, 0.09, 0.035), roughness=0.9)

@@ -1,0 +1,7 @@
+# Leafy tree (grove, jungle): a short trunk under a cluster of three faceted balls.
+oak = sphere(0.062, segs=9) | scale(1, 1, 0.9) | move(0, 0, 0.13)
+  | add(sphere(0.045, segs=8) | move(0.045, 0.018, 0.105))
+  | add(sphere(0.043, segs=8) | move(-0.04, -0.022, 0.108))
+  | mat("leaves", color=(0.12, 0.3, 0.045), roughness=0.85)
+trunk = cyl(0.015, 0.09, segs=7) | align_z0(0)
+  | mat("bark", color=(0.2, 0.09, 0.035), roughness=0.9)

@@ -831,11 +831,12 @@ export function Board({
           ref={wrapRef}
           style={view3d ? { perspective: `${PERSPECTIVE}px` } : undefined}
           data-detail={view3d ? (terrainShown ? 'full' : 'lite') : undefined}
+          data-motion={terrainShown ? (motionOk && !calm ? 'on' : 'calm') : undefined}
         >
           {focusOwner && <style>{focusCss(focusOwner)}</style>}
           {terrainOn && view && (
             <Suspense fallback={null}>
-              <Terrain3D hexes={board.hexes} ring={seaRing} view={view} animate={motionOk && !calm} onStatus={onTerrainStatus} />
+              <Terrain3D hexes={board.hexes} ring={seaRing} view={view} animate={motionOk && !calm} store={p3dOn ? p3dStore : null} onStatus={onTerrainStatus} />
             </Suspense>
           )}
           {/* Two SVG layers with the same viewBox and transform: the board itself below, the pieces,

@@ -1,12 +1,13 @@
 #!/usr/bin/env node
 // Build the 3D board pieces from their Forma scripts.
 //
-//   node tools/forma/build.mjs              # every piece
-//   node tools/forma/build.mjs city road    # some pieces
+//   node tools/forma/build.mjs              # every piece and terrain prop
+//   node tools/forma/build.mjs city road    # some of them
 //
 // Input : tools/forma/pieces/<piece>.forma               (Forma-Pipe, see tools/forma/README.md)
-// Output: packages/client/public/assets/models/<piece>.glb (served to the game)
-//         docs/forma/<piece>.png                         (Forma's 4-view preview, for review)
+//         tools/forma/props/<prop>.forma                 (terrain props: trees, sheep, rocks...)
+// Output: packages/client/public/assets/models/<piece>.glb (served to the game; props in models/props/)
+//         docs/forma/<piece>.png                         (Forma's 4-view preview, for review; props in docs/forma/props/)
 //
 // Forma (github.com/wrong-nebula/forma, GPL-3.0) is only a build tool here: it runs on the
 // developer machine and is never bundled into the client; the game loads the generated .glb
@@ -37,16 +38,23 @@ try {
   // not a git checkout: use it as is
 }
 const { loadForma } = await import(pathToFileURL(join(FORMA_HOME, 'lib/index.mjs')).href);
-const SRC = join(ROOT, 'tools/forma/pieces');
-const OUT = join(ROOT, 'packages/client/public/assets/models');
-const PREVIEW = join(ROOT, 'docs/forma');
+const MODELS = join(ROOT, 'packages/client/public/assets/models');
+const DOCS = join(ROOT, 'docs/forma');
+/** Source folder -> output folders. */
+const KINDS = [
+  { src: join(ROOT, 'tools/forma/pieces'), out: MODELS, preview: DOCS },
+  { src: join(ROOT, 'tools/forma/props'), out: join(MODELS, 'props'), preview: join(DOCS, 'props') },
+];
 
 async function listJobs(filters) {
-  return (await readdir(SRC))
-    .filter((n) => n.endsWith('.forma'))
-    .sort()
-    .map((f) => ({ piece: f.replace(/\.forma$/, ''), file: join(SRC, f) }))
-    .filter((j) => !filters.length || filters.includes(j.piece));
+  const jobs = [];
+  for (const k of KINDS) {
+    if (!existsSync(k.src)) continue;
+    for (const f of (await readdir(k.src)).filter((n) => n.endsWith('.forma')).sort()) {
+      jobs.push({ piece: f.replace(/\.forma$/, ''), file: join(k.src, f), out: k.out, preview: k.preview });
+    }
+  }
+  return jobs.filter((j) => !filters.length || filters.includes(j.piece));
 }
 
 const engine = await loadForma();
@@ -55,8 +63,6 @@ if (!jobs.length) {
   console.error('No .forma files matched.');
   process.exit(2);
 }
-await mkdir(PREVIEW, { recursive: true });
-await mkdir(OUT, { recursive: true });
 let failed = 0;
 for (const job of jobs) {
   const session = engine.createSession();
@@ -64,8 +70,10 @@ for (const job of jobs) {
     const obs = session.eval(await readFile(job.file, 'utf-8'), { strict: true });
     if (!obs.ok) throw new Error(obs.text);
     const glb = session.exportSceneBytes();
-    await writeFile(join(OUT, `${job.piece}.glb`), glb);
-    await writeFile(join(PREVIEW, `${job.piece}.png`), session.exportScenePngBytes(512));
+    await mkdir(job.out, { recursive: true });
+    await mkdir(job.preview, { recursive: true });
+    await writeFile(join(job.out, `${job.piece}.glb`), glb);
+    await writeFile(join(job.preview, `${job.piece}.png`), session.exportScenePngBytes(512));
     const parts = Object.entries(obs.parts).map(([n, p]) => `${n}(${p.tris}t)`).join(' ');
     console.log(`ok   ${job.piece.padEnd(12)} ${String(glb.length).padStart(6)} B  ${parts}`);
     for (const w of obs.warnings) console.log(`     warn: ${w}`);
