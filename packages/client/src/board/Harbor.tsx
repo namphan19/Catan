@@ -8,6 +8,7 @@ import { art2dUrl, useAssets } from './assets';
 import { edgeGeom, harborTileCentre, SIZE, type LandTest } from './geom';
 import { useI18n, resKey } from '../i18n';
 import { RESOURCE_COLORS } from '../ui/colors';
+import { useUpright } from './orient';
 
 type Pt = { x: number; y: number };
 
@@ -32,6 +33,7 @@ function Jetty({ from, to }: { from: Pt; to: Pt }) {
 
 export function Harbor({ harbor, graph, isLand }: { harbor: HarborData; graph: Graph; isLand?: LandTest }) {
   const { t } = useI18n();
+  const upright = useUpright();
   const painted = art2dUrl('icon', harbor.kind);
   const icon = useAssets([painted])[painted] ? painted : null;
   const g = edgeGeom(graph, harbor.edge);
@@ -47,17 +49,19 @@ export function Harbor({ harbor, graph, isLand }: { harbor: HarborData; graph: G
       {[g.a, g.b].map((v, i) => (
         <Jetty key={i} from={lerp(v, c, 0.5)} to={lerp(v, c, 0.1)} />
       ))}
-      {/* Printed medallion: goods icon over the ratio, rimmed in the goods colour. */}
-      <g transform={`translate(${c.x} ${c.y})`}>
-        <circle r={mr} className="harbor-medallion" style={{ stroke: color }} />
-        {icon ? (
-          <image href={icon} x={-iconSize / 2} y={-mr * 0.86} width={iconSize} height={iconSize} />
-        ) : (
-          <circle cy={-mr * 0.35} r={iconSize / 2.6} fill="var(--parchment-dark)" stroke={color} strokeWidth={2.5} />
-        )}
-        <text y={mr * 0.5} textAnchor="middle" dominantBaseline="central" className="harbor-ratio">
-          {label}
-        </text>
+      {/* Printed medallion: goods icon over the ratio, rimmed in the goods colour; kept upright on the turned 3D board. */}
+      <g transform={upright(c.x, c.y)}>
+        <g transform={`translate(${c.x} ${c.y})`}>
+          <circle r={mr} className="harbor-medallion" style={{ stroke: color }} />
+          {icon ? (
+            <image href={icon} x={-iconSize / 2} y={-mr * 0.86} width={iconSize} height={iconSize} />
+          ) : (
+            <circle cy={-mr * 0.35} r={iconSize / 2.6} fill="var(--parchment-dark)" stroke={color} strokeWidth={2.5} />
+          )}
+          <text y={mr * 0.5} textAnchor="middle" dominantBaseline="central" className="harbor-ratio">
+            {label}
+          </text>
+        </g>
       </g>
       <title>{title}</title>
     </g>

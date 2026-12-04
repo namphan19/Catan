@@ -38,13 +38,15 @@ test('3D board: setup played on a turned board; the 3D button switches to the fl
   const toggle = page.locator('.board-3d-toggle');
   const canvas = page.locator('canvas.board-3d');
   await expect(toggle).toHaveAttribute('aria-pressed', 'true');
-  // Tilted by default; turn it a quarter round and play the whole setup on it (clicks go through
-  // the perspective to the right spots).
+  // Tilted by default; turn it a third of the way round (the turn buttons step by the hex grid's
+  // 60 degrees) and play the whole setup on it (clicks go through the perspective to the right spots).
   const svgTransform = () => page.locator('.board-svg').evaluate((e) => (e as SVGElement).style.transform);
   expect(await svgTransform()).toContain('rotateX(40deg)');
   await page.locator('.board-spin[data-dir="right"]').click();
   await page.locator('.board-spin[data-dir="right"]').click();
-  await expect.poll(svgTransform).toContain('rotateZ(90deg)');
+  await expect.poll(svgTransform).toContain('rotateZ(120deg)');
+  // Number tokens are turned back, so they stay upright on the turned board.
+  expect(await page.locator('.hex-marks').first().getAttribute('transform')).toContain('rotate(-120.000)');
   await playSetupUntilRoll(page);
 
   // 4 settlements + 4 cities + 8 roads, all drawn in 3D.

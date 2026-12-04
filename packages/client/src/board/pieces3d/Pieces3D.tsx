@@ -15,6 +15,11 @@
 // pieces are upright on the board, turned by YAW so they show two sides; flat pieces (roads, cogs)
 // lie along their edge.
 //
+// Light (docs/research/3D_MAP_SURVEY.md, A3): the sun belongs to the board (from its upper left,
+// like the light painted into the tile art and the 2D sprites' drop shadows), so it turns with the
+// board; a weak fill from the viewer keeps the faces towards the camera readable. The pieces cast
+// real shadows on the board plane (a see-through shadow catcher), on top of their soft contact blot.
+//
 // Display only: nothing here decides legality.
 import { useEffect, useRef, type RefObject } from 'react';
 import * as THREE from 'three';
@@ -36,6 +41,11 @@ const DROP_MS = 320;
 /** Opacity of a hover preview, and of the pieces of everyone but the seat in focus. */
 const GHOST_OPACITY = 0.55;
 const FADED_OPACITY = 0.18;
+/** The sun, in model space of the board (x right, y up from the board, z down the board): from the
+ *  board's upper left and high up. */
+const SUN = new THREE.Vector3(-0.6, 0.9, -0.5).normalize();
+/** Darkness of the cast shadows on the board. */
+const SHADOW_OPACITY = 0.38;
 /** Loaded with the layer: what every game has on the board. The others load when first needed. */
 const BASE_MODELS: ModelName[] = ['road', 'settlement', 'city', 'blocker'];
 
@@ -63,6 +73,8 @@ export interface Pieces3DProps {
   onStatus: (s: Pieces3DStatus) => void;
   /** The canvas class: "board-3d" (the pieces, under the highlights) or "board-3d-ghost" (hover previews, over them). */
   className?: string;
+  /** Cast shadows on the board (the main layer; hover previews have none). */
+  shadows?: boolean;
 }
 
 // ---- Models: loaded once each, shared by every board ------------------------------------------------
@@ -112,8 +124,8 @@ function shadowTexture(): THREE.Texture {
   c.width = c.height = 64;
   const g = c.getContext('2d')!;
   const r = g.createRadialGradient(32, 32, 4, 32, 32, 32);
-  r.addColorStop(0, 'rgba(27, 21, 18, 0.55)');
-  r.addColorStop(0.55, 'rgba(27, 21, 18, 0.3)');
+  r.addColorStop(0, 'rgba(27, 21, 18, 0.42)');
+  r.addColorStop(0.55, 'rgba(27, 21, 18, 0.2)');
   r.addColorStop(1, 'rgba(27, 21, 18, 0)');
   g.fillStyle = r;
   g.fillRect(0, 0, 64, 64);
@@ -179,19 +191,41 @@ class PieceScene {
   private readonly bn = new THREE.Vector3();
   private readonly v = new THREE.Vector3();
   private readonly hsl = { h: 0, s: 0, l: 0 };
+  private readonly hemi = new THREE.HemisphereLight(0xfff6e8, 0x5a4a3a, 1.5);
+  private readonly sun = new THREE.DirectionalLight(0xfff1dc, 2.6);
+  private readonly sunDir = new THREE.Vector3();
+  /** Shadow catcher on the board plane (main layer only). */
+  private readonly catcher: THREE.Mesh | null = null;
 
   constructor(
     private readonly canvas: HTMLCanvasElement,
     private readonly view: RefObject<View3D>,
     private readonly store: Pieces3DStore,
     private readonly on: Events,
+    private readonly shadows: boolean,
   ) {
     this.renderer = rendererFor(canvas);
-    // Light fixed on screen, from the upper left and in front, like the painted sprites.
-    this.scene.add(new THREE.HemisphereLight(0xfff6e8, 0x5a4a3a, 1.7));
-    const sun = new THREE.DirectionalLight(0xfff1dc, 3.0);
-    sun.position.set(-0.55, 0.8, 0.7);
-    this.scene.add(sun);
+    this.scene.add(this.hemi);
+    this.scene.add(this.sun, this.sun.target);
+    // Weak fill from the viewer (fixed on screen), so the faces turned to the camera never go dark.
+    const fill = new THREE.DirectionalLight(0xfff6ea, 0.8);
+    fill.position.set(-0.3, 0.45, 1);
+    this.scene.add(fill);
+    if (shadows) {
+      this.renderer.shadowMap.enabled = true;
+      this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+      this.sun.castShadow = true;
+      this.sun.shadow.mapSize.set(2048, 2048);
+      this.sun.shadow.bias = -0.0004;
+      const catcher = new THREE.Mesh(
+        new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2),
+        new THREE.ShadowMaterial({ opacity: SHADOW_OPACITY, depthWrite: false }),
+      );
+      catcher.receiveShadow = true;
+      catcher.renderOrder = -2;
+      this.catcher = catcher;
+      this.scene.add(catcher);
+    }
     this.resize();
     for (const m of BASE_MODELS) this.request(m);
   }
@@ -287,7 +321,10 @@ class PieceScene {
     for (const o of drop) o.removeFromParent();
     obj.traverse((o) => {
       const mesh = o as THREE.Mesh;
-      if (mesh.isMesh) mesh.material = this.material(owner, tone, mesh.material as THREE.Material);
+      if (!mesh.isMesh) return;
+      mesh.material = this.material(owner, tone, mesh.material as THREE.Material);
+      // Solid parts cast shadows (not the ink outline hulls, not the see-through previews).
+      mesh.castShadow = this.shadows && !it.ghost && (mesh.material as THREE.Material).name !== '__outline';
     });
     if (it.shadow !== false) {
       // Contact shadow on the piece's own ground, a little larger than its footprint.
@@ -368,6 +405,7 @@ class PieceScene {
     this.boardQ.setFromRotationMatrix(this.basis.makeBasis(this.bx, this.bn, this.by));
     const k = Math.min(v.bw / v.ext.w, v.bh / v.ext.h) * v.tf.s * v.zoom; // px per board unit on the plane
     const scale = SIZE * k;
+    this.placeLights(v, w, h, k);
     let moving = false;
     for (const pl of this.placed.values()) {
       const it = pl.item;
@@ -394,6 +432,37 @@ class PieceScene {
     return moving;
   }
 
+  /**
+   * The sun and the shadow catcher follow the board: the sun shines from SUN (board space) onto the
+   * board's centre, its shadow camera covers the whole board extent.
+   */
+  private placeLights(v: View3D, w: number, h: number, k: number): void {
+    this.hemi.position.copy(this.bn);
+    const cx = v.ext.x + v.ext.w / 2;
+    const cy = v.ext.y + v.ext.h / 2;
+    const [u, ww] = boardToLocal(v, cx, cy);
+    const [X, Y, Z] = localTo3D(v, u, ww);
+    const centre = this.v.set(w / 2 + X, -(h / 2 + Y), Z);
+    const radius = 0.5 * Math.hypot(v.ext.w, v.ext.h) * k;
+    const sunDir = this.sunDir.copy(SUN).applyQuaternion(this.boardQ);
+    this.sun.target.position.copy(centre);
+    this.sun.position.copy(centre).addScaledVector(sunDir, radius * 2);
+    this.sun.target.updateMatrixWorld();
+    if (!this.catcher) return;
+    const cam = this.sun.shadow.camera;
+    cam.left = -radius;
+    cam.right = radius;
+    cam.top = radius;
+    cam.bottom = -radius;
+    cam.near = radius * 0.2;
+    cam.far = radius * 4;
+    cam.updateProjectionMatrix();
+    this.sun.shadow.normalBias = SIZE * k * 0.004;
+    this.catcher.position.copy(centre);
+    this.catcher.quaternion.copy(this.boardQ);
+    this.catcher.scale.setScalar(radius * 2.4);
+  }
+
   dispose(): void {
     this.disposed = true;
     if (this.frame) cancelAnimationFrame(this.frame);
@@ -403,6 +472,11 @@ class PieceScene {
     this.mats.clear();
     this.shadowTex.dispose();
     this.shadowGeo.dispose();
+    if (this.catcher) {
+      this.catcher.geometry.dispose();
+      (this.catcher.material as THREE.Material).dispose();
+    }
+    this.sun.shadow.map?.dispose();
     this.placed.clear();
     this.renderer.renderLists.dispose();
     // Once the canvas has really left the page (not a StrictMode remount), free the GPU context.
@@ -417,7 +491,7 @@ class PieceScene {
   }
 }
 
-export default function Pieces3D({ store, view, focusOwner, onStatus, className = 'board-3d' }: Pieces3DProps) {
+export default function Pieces3D({ store, view, focusOwner, onStatus, className = 'board-3d', shadows = false }: Pieces3DProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const sceneRef = useRef<PieceScene | null>(null);
   const viewRef = useRef<View3D>(view);
@@ -435,7 +509,7 @@ export default function Pieces3D({ store, view, focusOwner, onStatus, className 
       failed: () => alive && latest.current.onStatus('failed'),
     };
     try {
-      s = new PieceScene(canvas, viewRef, store, events);
+      s = new PieceScene(canvas, viewRef, store, events, shadows);
     } catch {
       latest.current.onStatus('failed');
       return;
@@ -459,6 +533,7 @@ export default function Pieces3D({ store, view, focusOwner, onStatus, className 
       s.dispose();
       sceneRef.current = null;
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [store]);
 
   useEffect(() => {

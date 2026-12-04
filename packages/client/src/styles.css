@@ -525,6 +525,20 @@ button {
   );
 }
 
+/* 3D board: haze towards the horizon (docs/research/3D_MAP_SURVEY.md, A5). Screen-space, over the
+   tilted sea and tiles but under the pieces; its opacity follows the tilt (Board). */
+.board-horizon {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(
+    to bottom,
+    rgba(178, 214, 222, 0.62) 0%,
+    rgba(120, 170, 186, 0.32) 14%,
+    rgba(45, 110, 155, 0) 38%
+  );
+}
+
 .board-svg {
   /* Positioned so it paints above the base layer and the 3D pieces' canvas (both absolute). */
   position: relative;

@@ -7,6 +7,7 @@ import type { Pieces, StrongholdsView, VertexId } from '@hexgame/engine';
 import { SIZE, hexCenter, vertexPos } from '../board/geom';
 import { Sprite, useSprite } from '../board/Piece';
 import { Ground, use3D } from '../board/pieces3d/registry';
+import { useUpright } from '../board/orient';
 import { useI18n } from '../i18n';
 import { useName } from '../shell/names';
 import { playerColor } from '../ui/colors';
@@ -19,12 +20,15 @@ const SHADOW = { filter: 'drop-shadow(0 1.5px 1.2px rgba(27, 21, 18, 0.5))' };
 /** Small parchment badge with the warden's rank number. */
 function RankBadge({ x, y, level, size = 0.11 }: { x: number; y: number; level: number; size?: number }) {
   const r = SIZE * size;
+  const upright = useUpright();
   return (
     <g className="sh-rank" transform={`translate(${x} ${y})`}>
-      <circle r={r} fill={PARCHMENT} stroke={INK} strokeWidth={1.4} />
-      <text textAnchor="middle" dominantBaseline="central" fontSize={r * 1.45} fontWeight={700} fill={INK}>
-        {level}
-      </text>
+      <g transform={upright(0, 0)}>
+        <circle r={r} fill={PARCHMENT} stroke={INK} strokeWidth={1.4} />
+        <text textAnchor="middle" dominantBaseline="central" fontSize={r * 1.45} fontWeight={700} fill={INK}>
+          {level}
+        </text>
+      </g>
     </g>
   );
 }
@@ -172,6 +176,7 @@ function Toppled({ v }: { v: string }) {
   const p = vertexPos(v);
   // 3D: the rubble's ground point is where the painted blocks stand (the "!" marker stays 2D).
   const in3d = use3D({ model: 'toppled', x: p.x + SIZE * 0.29, y: p.y - SIZE * 0.14 });
+  const upright = useUpright();
   return (
     <g className="sh-toppled" transform={`translate(${p.x + SIZE * 0.34} ${p.y - SIZE * 0.3})`}>
       {useSprite('toppled') && (
@@ -179,10 +184,12 @@ function Toppled({ v }: { v: string }) {
           <Sprite name="toppled" x={-SIZE * 0.3} y={-SIZE * 0.22} width={SIZE * 0.5} height={SIZE * 0.5} />
         </g>
       )}
-      <circle r={SIZE * 0.14} fill="var(--danger)" stroke={INK} strokeWidth={2} />
-      <text textAnchor="middle" y={SIZE * 0.07} fontSize={SIZE * 0.2} fontWeight={700} fill={PARCHMENT}>
-        !
-      </text>
+      <g transform={upright(0, 0)}>
+        <circle r={SIZE * 0.14} fill="var(--danger)" stroke={INK} strokeWidth={2} />
+        <text textAnchor="middle" y={SIZE * 0.07} fontSize={SIZE * 0.2} fontWeight={700} fill={PARCHMENT}>
+          !
+        </text>
+      </g>
       <title>{t('sh_toppled')}</title>
     </g>
   );

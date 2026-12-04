@@ -21,6 +21,7 @@ import { GameIcon, type GameIconName } from '../ui/GameIcon';
 import { PieceIcon } from '../ui/Icon';
 import { ResourceIcon } from '../ui/ResourceIcon';
 import { playerColor, playerInk } from '../ui/colors';
+import { useUpright } from '../board/orient';
 
 type OnStart = (cands: Action[], title: string) => void;
 
@@ -500,6 +501,7 @@ export function StealBadges({
 }) {
   const { t } = useI18n();
   const name = useName();
+  const upright = useUpright();
   const r = SIZE * 0.25;
   return (
     <g className="ba-steals">
@@ -511,36 +513,37 @@ export function StealBadges({
         const nm = name(target);
         const pillW = Math.max(SIZE * 0.7, nm.length * SIZE * 0.13 + SIZE * 0.2);
         return (
-          <g
-            key={target}
-            className="ba-steal"
-            role="button"
-            tabIndex={0}
-            aria-label={label}
-            data-target={target}
-            transform={`translate(${p.x} ${p.y - SIZE * 0.62})`}
-            onClick={(e) => {
-              e.stopPropagation();
-              onAction(a);
-            }}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter' || e.key === ' ') {
-                e.preventDefault();
+          <g key={target} transform={upright(p.x, p.y)}>
+            <g
+              className="ba-steal"
+              role="button"
+              tabIndex={0}
+              aria-label={label}
+              data-target={target}
+              transform={`translate(${p.x} ${p.y - SIZE * 0.62})`}
+              onClick={(e) => {
+                e.stopPropagation();
                 onAction(a);
-              }
-            }}
-          >
-            <title>{label}</title>
-            <circle r={r * 1.45} className="ba-steal-pulse" />
-            <circle r={r} fill={playerColor(target)} className="ba-steal-disc" />
-            <text textAnchor="middle" dominantBaseline="central" fontSize={r * 1.05} fontWeight={800} fill={playerInk(target)}>
-              {nm.slice(0, 1).toUpperCase()}
-            </text>
-            <g transform={`translate(0 ${r + SIZE * 0.16})`}>
-              <rect x={-pillW / 2} y={-SIZE * 0.12} width={pillW} height={SIZE * 0.24} rx={SIZE * 0.12} className="ba-steal-pill" />
-              <text textAnchor="middle" dominantBaseline="central" fontSize={SIZE * 0.17} className="ba-steal-name">
-                {nm}
+              }}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' || e.key === ' ') {
+                  e.preventDefault();
+                  onAction(a);
+                }
+              }}
+            >
+              <title>{label}</title>
+              <circle r={r * 1.45} className="ba-steal-pulse" />
+              <circle r={r} fill={playerColor(target)} className="ba-steal-disc" />
+              <text textAnchor="middle" dominantBaseline="central" fontSize={r * 1.05} fontWeight={800} fill={playerInk(target)}>
+                {nm.slice(0, 1).toUpperCase()}
               </text>
+              <g transform={`translate(0 ${r + SIZE * 0.16})`}>
+                <rect x={-pillW / 2} y={-SIZE * 0.12} width={pillW} height={SIZE * 0.24} rx={SIZE * 0.12} className="ba-steal-pill" />
+                <text textAnchor="middle" dominantBaseline="central" fontSize={SIZE * 0.17} className="ba-steal-name">
+                  {nm}
+                </text>
+              </g>
             </g>
           </g>
         );

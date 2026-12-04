@@ -7,6 +7,7 @@ import { hexCenter, hexPoints, SIZE } from './geom';
 import { Token } from './Token';
 import { TERRAIN_COLORS } from '../ui/colors';
 import { useI18n, terrainKey } from '../i18n';
+import { useUpright } from './orient';
 
 const SQRT3 = Math.sqrt(3);
 
@@ -32,6 +33,7 @@ const GOODS_BADGE: Record<string, string> = { jungle: 'plume', grove: 'herb', fi
 
 function LandTile({ hex, producing }: { hex: Hex; producing?: boolean }) {
   const { t } = useI18n();
+  const upright = useUpright();
   const painted = art2dUrl('terrain', hex.terrain);
   const good = GOODS_BADGE[hex.terrain];
   const badge = good ? art2dUrl('icon', good) : '';
@@ -93,15 +95,18 @@ function LandTile({ hex, producing }: { hex: Hex; producing?: boolean }) {
         )}
         {producing && <polygon className="hex-produced" points={hexPoints(hex.q, hex.r)} />}
       </g>
-      {path && badge && loaded[badge] && (
-        <g className="hex-good-badge" pointerEvents="none">
-          <circle cx={c.x} cy={c.y - SIZE * 0.66} r={SIZE * 0.23} />
-          <image href={badge} x={c.x - SIZE * 0.19} y={c.y - SIZE * 0.85} width={SIZE * 0.38} height={SIZE * 0.38}>
-            <title>{t(terrainKey(hex.terrain))}</title>
-          </image>
-        </g>
-      )}
-      {hex.token != null && <Token n={hex.token} cx={c.x} cy={c.y} />}
+      {/* Token and goods badge stay upright and readable on the turned 3D board (orient.tsx). */}
+      <g className="hex-marks" transform={upright(c.x, c.y)}>
+        {path && badge && loaded[badge] && (
+          <g className="hex-good-badge" pointerEvents="none">
+            <circle cx={c.x} cy={c.y - SIZE * 0.66} r={SIZE * 0.23} />
+            <image href={badge} x={c.x - SIZE * 0.19} y={c.y - SIZE * 0.85} width={SIZE * 0.38} height={SIZE * 0.38}>
+              <title>{t(terrainKey(hex.terrain))}</title>
+            </image>
+          </g>
+        )}
+        {hex.token != null && <Token n={hex.token} cx={c.x} cy={c.y} />}
+      </g>
     </g>
   );
 }

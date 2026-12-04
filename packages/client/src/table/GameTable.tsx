@@ -88,12 +88,14 @@ export interface GameTableProps {
   boardOverlay?: ReactNode;
   /** The viewer unlocked the dice cheat: the action bar lets them choose their dice before rolling. */
   diceCheat?: boolean;
+  /** One seat per screen (online): the 3D board starts turned so the viewer looks from their own side of the table. */
+  seatView?: boolean;
 }
 
 /** localStorage flag: the expansion panel is pinned beside the board. */
 const PANEL_PIN_KEY = 'boschtan.panelPinned';
 
-export function GameTable({ view, legal, onAction, events, validate, errors, onExport, onHome, botSeats, barInfo, barActions, boardOverlay, diceCheat }: GameTableProps) {
+export function GameTable({ view, legal, onAction, events, validate, errors, onExport, onHome, botSeats, barInfo, barActions, boardOverlay, diceCheat, seatView }: GameTableProps) {
   const { t } = useI18n();
   const name = useName();
   const check = validate ?? (() => ({ ok: true } as Validation));
@@ -851,6 +853,7 @@ export function GameTable({ view, legal, onAction, events, validate, errors, onE
               if (hb) openTrade('bank', hb.kind === 'any' ? null : hb.kind);
             }}
             apiRef={boardApi}
+            homeSpin={seatView ? seatSpin(view.players.map((p) => p.id), me) : 0}
             controls={
               <button
                 type="button"
@@ -1173,4 +1176,14 @@ export function actingPlayerId(view: PlayerView, legal: Action[]): PlayerId | nu
   for (const a of legal) players.add(a.player);
   if (view.viewer && players.has(view.viewer)) return view.viewer;
   return [...players][0] ?? null;
+}
+
+/**
+ * The 3D board's home turn for a viewer at a table of players seated around it (online: one seat
+ * per screen): seat i of n looks from i / n of the way round, snapped to the hex grid's 60 degrees.
+ */
+export function seatSpin(seats: readonly string[], viewer: string | null): number {
+  const i = viewer ? seats.indexOf(viewer) : -1;
+  if (i <= 0 || seats.length < 2) return 0;
+  return (Math.round((i * 6) / seats.length) * 60) % 360;
 }

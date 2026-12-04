@@ -2,6 +2,7 @@
 // The sets are computed by GameTable from getLegalActions — no legality logic here.
 import type { EdgeId, Graph, VertexId } from '@hexgame/engine';
 import { edgeGeom, hexPoints, SIZE, vertexPos } from './geom';
+import { useUpright } from './orient';
 
 export interface Highlights {
   vertices: Set<string>;
@@ -26,6 +27,7 @@ export function HighlightsLayer({
   /** The best of the labelled corners: drawn stronger. */
   hot?: ReadonlySet<string>;
 }) {
+  const upright = useUpright();
   return (
     <g className="highlights" aria-hidden="true">
       {[...hl.hexes].map((h) => (
@@ -42,11 +44,13 @@ export function HighlightsLayer({
         const label = labels?.get(v);
         if (!label) return <circle key={`v${v}`} cx={p.x} cy={p.y} r={SIZE * 0.22} className="hl-vertex" />;
         return (
-          <g key={`v${v}`} className={hot?.has(v) ? 'hl-spot hot' : 'hl-spot'} transform={`translate(${p.x} ${p.y})`}>
-            <circle r={SIZE * 0.22} className="hl-vertex" />
-            <text textAnchor="middle" dominantBaseline="central" className="hl-label">
-              {label}
-            </text>
+          <g key={`v${v}`} transform={upright(p.x, p.y)}>
+            <g className={hot?.has(v) ? 'hl-spot hot' : 'hl-spot'} transform={`translate(${p.x} ${p.y})`}>
+              <circle r={SIZE * 0.22} className="hl-vertex" />
+              <text textAnchor="middle" dominantBaseline="central" className="hl-label">
+                {label}
+              </text>
+            </g>
           </g>
         );
       })}
