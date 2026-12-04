@@ -1,12 +1,44 @@
-# Capital (Strongholds): a small gold pawn that stands on the ridge of its city's tall block
-# (placed there by the game: use3D `at`, strongholds/BoardExtras); K times its natural size.
-# Solid of revolution: foot, column, dome, knob.
-K = 1.3
-R = 0.06
-H = 0.2
-b = 0.01
-_body = revolve([(R + 0.012 - b, 0), (R + 0.012, b), (R + 0.012, 0.03), (R, 0.04), (R, H), (R * 0.7, H + 0.045), (R * 0.3, H + 0.07), (0, H + 0.075)], segs=40)
-capital = _body | add(sphere(0.028) | move(0, 0, H + 0.09))
+# Capital (Strongholds): a fortress built around the back of the city that carries a track's
+# capital (PO sketch 2026-12-04): a crenellated wall standing behind the city's tall block and
+# rising above its roof, and a big round tower behind the low wing, from the ground to nearly twice
+# the city's height, under a tall pointed roof. The city stays in front, as in a metropolis.
+# The model shares the city's origin (city.forma: L = 0.50 wide, D = 0.30 deep; tall block on the
+# left, low wing on the right); the game draws it at the city's spot (strongholds/BoardExtras).
+# Walls in the owner's colour, as the city; the roof in the track's colour (the event die's:
+# commerce ochre, council slate, learning green), one part per track (only_<track>: the game shows
+# the one of the capital's track); a gold finial.
+# Units: 1.0 = one hex radius; Z up, -Y faces the viewer.
+b = 0.02
+# Wall: behind the tall block, from x0 to x1 (its right end goes into the tower), WT thick, WH high
+# with four merlons M high on top (and a crenel inside the tower).
+x0 = -0.30
+x1 = 0.06
+m = (x1 - x0) / 8
+WH = 0.64
+M = 0.075
+WT = 0.09
+WY = 0.185
+wall = extrude2d([(x0, 0), (x1, 0), (x1, WH), (x1 - m, WH), (x1 - m, WH + M), (x1 - 2*m, WH + M), (x1 - 2*m, WH), (x1 - 3*m, WH), (x1 - 3*m, WH + M), (x1 - 4*m, WH + M), (x1 - 4*m, WH), (x1 - 5*m, WH), (x1 - 5*m, WH + M), (x1 - 6*m, WH + M), (x1 - 6*m, WH), (x1 - 7*m, WH), (x1 - 7*m, WH + M), (x0, WH + M)], -WT/2, WT/2)
+  | bevel(vertical, b, segs=3) | bevel(top_rim, b, segs=3) | bevel(bottom_rim, b, segs=3)
+  | rot(90, 0, 0)
+  | move(0, WY, 0)
   | smooth(angle=40)
-  | scale(K, K, K)
+  | mat("player", color=(0.92, 0.92, 0.92), roughness=0.55)
+# Tower: a round shaft behind the low wing (its front half rises out of the wing's roof), a
+# corbelled rim under the roof.
+TX = 0.12
+TY = 0.11
+TR = 0.12
+TH = 0.6
+tower = revolve([(TR + 0.008, 0), (TR + 0.008, 0.03), (TR, 0.045), (TR, TH - 0.05), (TR + 0.018, TH - 0.02), (TR + 0.018, TH), (0, TH)], segs=48)
+  | move(TX, TY, 0)
+  | smooth(angle=40)
+  | mat("player", color=(0.92, 0.92, 0.92), roughness=0.55)
+# Roof: a tall pointed (ogive) roof over the rim.
+_roof = revolve([(TR + 0.03, 0), (TR + 0.02, 0.018), (TR - 0.005, 0.075), (TR - 0.025, 0.14), (TR - 0.05, 0.2), (TR - 0.077, 0.25), (TR - 0.1, 0.285), (0, 0.31)], segs=48)
+  | move(TX, TY, TH - 0.005)
+only_commerce = _roof | smooth(angle=40) | mat("commerce", color=(0.49, 0.24, 0.024), roughness=0.5)
+only_council = _roof | smooth(angle=40) | mat("council", color=(0.11, 0.17, 0.24), roughness=0.5)
+only_learning = _roof | smooth(angle=40) | mat("learning", color=(0.074, 0.2, 0.066), roughness=0.5)
+finial = sphere(0.024, segs=16) | move(TX, TY, TH + 0.31 + 0.01)
   | mat("gold", color=(0.72, 0.42, 0.05), roughness=0.35)

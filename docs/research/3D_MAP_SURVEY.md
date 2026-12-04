@@ -215,6 +215,13 @@ map và roughness vì đạo cụ vẽ bằng vật liệu Lambert), đặt đ�
 còn 130–185 KB. Quy trình và các prompt ở `tools/art/README.md`. Muốn so với bản
 Forma cũ thì mở game với `?props=forma`. Ảnh so sánh: `docs/research/3d-map/09-props-forma-vs-tripo.jpg` và `10-bricks-forma-vs-tripo.jpg`.
 
+Kinh đô mới (PO 2026-12-04, theo hình PO vẽ): kinh đô không còn là con tốt vàng đứng trên nóc thành phố, mà là
+một pháo đài bao phía sau thành phố. Gồm một bức tường có 4 lỗ châu mai dựng sau khối nhà cao, nhô lên trên mái,
+và một tháp tròn lớn sau cánh thấp, cao gần gấp đôi thành phố, mái nhọn. Tường và tháp theo màu người chơi như
+thành phố; mái theo màu nhánh (Thương mại vàng đất, Chính sự xám xanh, Học thuật xanh lá, như xúc xắc sự kiện).
+Làm bằng Forma (`tools/forma/pieces/capital.forma`). Ảnh: `docs/research/3d-map/11-capital.jpg`; e2e có thêm
+fixture `strongholds-capitals.json` (ván có 2 kinh đô) và ảnh `docs/qa/screenshots/pieces3d-capitals.png`.
+
 Chưa làm, để lần sau:
 - Token và cảng 3D (đồng xu, phao nổi), khung bàn gỗ. Hiện token vẫn là SVG nằm trên địa hình, như vậy
   chữ luôn nét và không bị đạo cụ che.
