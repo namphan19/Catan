@@ -194,6 +194,12 @@ Tự hạ cấp: máy không có WebGL thì dùng bàn gọn nhẹ. Máy không 
 55 ms) thì nước và mây đứng yên. Khi bật `prefers-reduced-motion` thì cũng không có chuyển động. Trong e2e có
 thêm test `terrain board` và ảnh `docs/qa/screenshots/board3d-terrain.png`.
 
+Thử nghiệm Tripo (PO 2026-12-04): dùng prompt chữ tạo ảnh một con cừu, rồi đưa ảnh đó cho Tripo image-to-3D.
+File GLB Tripo trả về chỉ có hình khối, không có màu hay texture, và nặng 1,9 triệu tam giác (46 MB). Em đã
+giảm còn khoảng 5 nghìn tam giác bằng glTF-Transform và meshoptimizer, tự tô màu theo vùng (lông kem, mặt và
+chân xám đậm), rồi đưa về cùng cỡ với đạo cụ Forma. Kết quả nằm ở `models/props/tripo/sheep.glb` (138 KB),
+xem trong game bằng `?props=tripo`. Ảnh so sánh: `docs/research/3d-map/07-sheep-forma-vs-tripo.jpg`.
+
 Chưa làm, để lần sau:
 - Token và cảng 3D (đồng xu, phao nổi), khung bàn gỗ. Hiện token vẫn là SVG nằm trên địa hình, như vậy
   chữ luôn nét và không bị đạo cụ che.

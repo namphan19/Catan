@@ -152,11 +152,25 @@ export interface PropPart {
 
 const loaded = new Map<PropName, Promise<PropPart[] | null>>();
 
+/**
+ * Trial (PO 2026-12-04): props modelled by Tripo from a generated image instead of Forma, in
+ * models/props/tripo/ (vertex-coloured, smooth). `?props=tripo` in the URL draws those that exist.
+ */
+const TRIPO: ReadonlySet<PropName> = new Set(['sheep']);
+const useTripo = (name: PropName): boolean => {
+  try {
+    return TRIPO.has(name) && new URLSearchParams(window.location.search).get('props') === 'tripo';
+  } catch {
+    return false;
+  }
+};
+
 /** The parts of a prop model (cached; null when it cannot load: the board then goes without it). */
 export function loadProp(name: PropName): Promise<PropPart[] | null> {
   let p = loaded.get(name);
   if (!p) {
-    p = new GLTFLoader().loadAsync(`/assets/models/props/${name}.glb`).then(
+    const url = useTripo(name) ? `/assets/models/props/tripo/${name}.glb` : `/assets/models/props/${name}.glb`;
+    p = new GLTFLoader().loadAsync(url).then(
       (gltf) => {
         const parts: PropPart[] = [];
         gltf.scene.updateMatrixWorld(true);
@@ -166,7 +180,15 @@ export function loadProp(name: PropName): Promise<PropPart[] | null> {
           const src = Array.isArray(mesh.material) ? mesh.material[0] : mesh.material;
           // Lambert, as the tiles: the same light, cheap.
           const std = src as THREE.MeshStandardMaterial;
-          const material = new THREE.MeshLambertMaterial({ color: std.color ?? 0xffffff, flatShading: true });
+          // Forma models: one flat colour per part, faceted. Tripo models: painted vertex
+          // colours (or a texture), smooth.
+          const painted = !!mesh.geometry.getAttribute('color') || !!std.map;
+          const material = new THREE.MeshLambertMaterial({
+            color: std.color ?? 0xffffff,
+            map: std.map ?? null,
+            vertexColors: !!mesh.geometry.getAttribute('color'),
+            flatShading: !painted,
+          });
           parts.push({ geometry: mesh.geometry, material, matrix: mesh.matrixWorld.clone() });
         });
         return parts;
