@@ -8,7 +8,9 @@ The user is the PO. The old agent-team workflow (opencode agents, dashboard, aut
 (see `archive/README.md`); do not restore it unless asked. The old react-three-fiber 3D board (archive/3d) was deleted (PO 2026-12-03).
 3D board (PO 2026-12-03): the 2D SVG board art tilted / turned in perspective by CSS (`board/projection.ts`),
 every piece on it a Forma-built `.glb` model drawn by three.js between the SVG layers; the "3D" button
-switches to the flat 2D board - see `tools/forma/README.md`.
+switches to the flat 2D board - see `tools/forma/README.md`. Terrain board (2026-12-04, `docs/research/3D_MAP_SURVEY.md`):
+the island itself (thick tiles, water, Forma props) in a three.js canvas under the base SVG, tile tops on the SVG plane;
+"Chi tiết bàn 3D" in the table menu switches to the light (2.5D) board.
 
 Expansion rules in our own words: `docs/RULES_STRONGHOLDS.md`, `docs/RULES_TIDELANDS.md` (sea scenarios and maps
 in `packages/engine/src/rules/tidelands/scenarios.ts`); art still needed for Tidelands: `docs/ART_TIDELANDS.md`.

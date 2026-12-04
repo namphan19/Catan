@@ -179,6 +179,30 @@ trong màn hình; đổi qua lại 2D/3D không đổi vùng click.
    trước)?
 5. Bắt đầu bằng giai đoạn 1 ngay trên nhánh này được không?
 
+## 8. Đã làm trên nhánh này (2026-12-04)
+
+PO duyệt làm cả 3 giai đoạn. Các câu hỏi ở mục 7 lấy theo đề xuất: phong cách đồ chơi gỗ, vòng biển vẫn là
+nước có cảng, 3D vẫn mặc định trên điện thoại, góc nhìn theo ghế chỉ áp dụng khi chơi online.
+
+| Giai đoạn | Đã làm | File chính |
+|---|---|---|
+| 1. Sửa nhanh | Token số, huy hiệu cảng, nhãn và badge luôn đứng thẳng và đọc được ở mọi góc xoay (`upright`). Nút xoay bước 60°, khi chơi online mỗi ghế nhìn từ phía mình (`seatSpin`). Đèn gắn theo bàn, quân cờ đổ bóng thật lên mặt bàn. Zoom 3D tự canh theo hình chiếu của cả map kèm vòng biển, nên trên điện thoại 390 px không cảng nào bị cắt. Có lớp mờ chân trời đậm dần theo độ nghiêng | `board/orient.tsx`, `Board.tsx`, `projection.ts` (`fitZoom`), `pieces3d/Pieces3D.tsx`, `table/GameTable.tsx` |
+| 2–3. Địa hình 3D | Đảo được vẽ bằng three.js trong một canvas nằm **dưới** lớp SVG: ô đất là lăng trụ lục giác vát cạnh (mặt trên dán đúng tranh `.webp`), đặt trên nền cát. Biển thấp hơn, có shader nước (hai lớp texture trôi, vùng nước nông sáng dần về phía bờ, bọt sóng quanh bờ). Áp dụng cho map cơ bản, Strongholds, Tidelands (biển trong map thành nước thật) và Highlands. Mặt trên ô đất nằm đúng mặt phẳng SVG, nên click, highlight và e2e cũ chạy nguyên. Thuyền nổi ở mực nước biển | `pieces3d/Terrain3D.tsx`, `pieces3d/terrainGeom.ts`, `pieces3d/frame.ts` |
+| 4. Diorama | 6 đạo cụ làm bằng Forma: thông, cây tán tròn, cừu, bó lúa, chồng gạch, tảng đá (`tools/forma/props/`). Chúng được vẽ bằng `InstancedMesh` ở vành giữa của ô, vị trí cố định theo toạ độ ô. Đạo cụ nào vướng quân cờ (nhà, đường, kẻ cướp, xe hàng...) thì tự ẩn đi. Đạo cụ đổ bóng lên ô. Có bóng mây trôi chậm. Trong menu có mục **"Chi tiết bàn 3D: đầy đủ / gọn nhẹ"**; mức gọn nhẹ là bàn 2.5D của giai đoạn 1 | `pieces3d/props.ts`, `table/TopBar.tsx`, `pieces3d/mode.ts` |
+
+Tự hạ cấp: máy không có WebGL thì dùng bàn gọn nhẹ. Máy không giữ nổi chuyển động (khung hình trung vị trên
+55 ms) thì nước và mây đứng yên. Khi bật `prefers-reduced-motion` thì cũng không có chuyển động. Trong e2e có
+thêm test `terrain board` và ảnh `docs/qa/screenshots/board3d-terrain.png`.
+
+Chưa làm, để lần sau:
+- Token và cảng 3D (đồng xu, phao nổi), khung bàn gỗ. Hiện token vẫn là SVG nằm trên địa hình, như vậy
+  chữ luôn nét và không bị đạo cụ che.
+- Gộp địa hình và quân cờ vào một canvas. Hiện có 2 canvas để token SVG nằm được ở giữa.
+- Viền mực cho đạo cụ. Cừu quay đầu, ô loé sáng khi sản xuất.
+- Đạo cụ riêng cho làng, sương mù (Tidelands) và ngư trường (Highlands). Các ký hiệu placeholder vẫn còn.
+- Khi zoom rất gần, token SVG hơi mờ, vì trình duyệt phóng to lớp SVG đã bị biến đổi 3D. Lỗi này đã có từ
+  trước nhánh này.
+
 ## Nguồn
 
 - CATAN 3D Edition: https://www.catan.com/catan-3d-edition ; review: https://vapingunderground.com/threads/catan-3d-review.740348
