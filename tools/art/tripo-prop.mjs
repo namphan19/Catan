@@ -49,6 +49,7 @@ const PROPS = {
   pine: { tris: 6000, height: 0.24 },
   sheaf: { tris: 6000, height: 0.15 },
   rock: { tris: 5000, length: 0.17 },
+  bricks: { tris: 5000, length: 0.13 },
 };
 const TEXTURE = 512;
 

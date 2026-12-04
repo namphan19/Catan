@@ -1,9 +1,9 @@
 // Terrain props of the 3D board (docs/research/3D_MAP_SURVEY.md, phase 4: the diorama): small
 // models standing on the land tiles (pines in the forest, sheep on the meadow, sheaves on the
 // field, bricks at the clay pit, boulders in the quarry...), drawn by Terrain3D, many at a time
-// (instanced). Pines, sheep, sheaves and boulders are Tripo models (a generated image made 3D,
-// textured, brought to the board by tools/art/tripo-prop.mjs); the bricks are built with Forma
-// (tools/forma/props/*.forma).
+// (instanced). They are Tripo models (a generated image made 3D, textured, brought to the board
+// by tools/art/tripo-prop.mjs); the Forma ones they replaced (tools/forma/props/*.forma) are kept
+// to compare (`?props=forma`).
 //
 // Where they stand: a ring between the number token and the hex's edges and corners, at spots
 // that come out the same for a hex on every screen (seeded by its coordinates). A prop that would
@@ -154,7 +154,7 @@ const loaded = new Map<PropName, Promise<PropPart[] | null>>();
  * The props modelled by Tripo (models/props/tripo/, already at their size and standing on the
  * ground: tools/art/tripo-prop.mjs). `?props=forma` shows the Forma models instead, to compare.
  */
-const TRIPO: ReadonlySet<PropName> = new Set(['pine', 'sheep', 'sheaf', 'rock']);
+const TRIPO: ReadonlySet<PropName> = new Set(['pine', 'sheep', 'sheaf', 'rock', 'bricks']);
 function modelUrl(name: PropName): string {
   let forma = false;
   try {

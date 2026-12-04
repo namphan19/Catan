@@ -29,9 +29,9 @@ which terrain gets which, how many and where). They are drawn many times over (i
 are low-poly and faceted, with no bevels and no outline; their colours are tinted per terrain in the
 game. The desert gets none.
 
-Since 2026-12-04 the game shows the **Tripo** models of the pine, sheep, sheaf and rock
-(`models/props/tripo/`, made by `tools/art/tripo-prop.mjs`, see `tools/art/README.md`); only the
-bricks are still Forma's. `?props=forma` shows the Forma models below instead, to compare.
+Since 2026-12-04 the game shows **Tripo** models of all five props instead (`models/props/tripo/`,
+made by `tools/art/tripo-prop.mjs`, see `tools/art/README.md`); the Forma ones below are kept to
+compare: `?props=forma` in the game URL shows them.
 
 | file | prop | on |
 |---|---|---|

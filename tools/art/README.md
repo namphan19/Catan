@@ -6,9 +6,9 @@
 
 ## 3D terrain props from Tripo (2026-12-04)
 
-The pine, sheep, wheat sheaf and boulders standing on the tiles of the 3D board
-(`packages/client/src/board/pieces3d/props.ts`) are Tripo models; the brick stack is still a Forma
-model (`tools/forma/props/`). `?props=forma` in the game URL shows the Forma models instead.
+The pine, sheep, wheat sheaf, boulders and brick stack standing on the tiles of the 3D board
+(`packages/client/src/board/pieces3d/props.ts`) are Tripo models. `?props=forma` in the game URL
+shows the Forma models they replaced (`tools/forma/props/`) instead.
 
 1. **Image**: Tripo website, text-to-image, 1024x1024, with a prompt below (text prompts only, never
    a reference image). Pick an image where the object is round and seen a little from above: if
@@ -57,4 +57,10 @@ A single wheat sheaf for a board game, a small hand-painted clay figurine: a ful
 
 ```text
 A small cluster of three chunky boulders for a board game, styled as a hand-painted wooden toy miniature: one larger rounded rock with two smaller ones leaning against it, simple soft faceted shapes with gently rounded edges (no cracks, no moss, no pebbles). Plain neutral light grey stone with very subtle warm variation, smooth matte painted surfaces. Seen from a three-quarter view from slightly above (about 20 degrees), the whole cluster in frame and centered, filling about 75 percent of the frame. Isolated on a plain pure white background, soft even studio light from the upper left, no ground, no cast shadow, no base plate, no text, no other objects.
+```
+
+**bricks** (clay pit)
+
+```text
+A small neat stack of bricks for a board game, styled as a hand-painted wooden toy miniature: three terracotta-red bricks lying side by side at the bottom and two bricks laid crosswise on top of them, chunky rectangular blocks with gently rounded edges (no mortar, no cracks, no holes, no texture details). Smooth matte painted surfaces, warm terracotta storybook colours. Seen from a three-quarter view from slightly above (about 20 degrees), the whole stack in frame and centered, filling about 75 percent of the frame. Isolated on a plain pure white background, soft even studio light from the upper left, no ground, no cast shadow, no base plate, no text, no other objects.
 ```
