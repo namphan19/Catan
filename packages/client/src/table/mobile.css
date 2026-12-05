@@ -89,7 +89,22 @@
     line-height: 1.3;
   }
 
+  /* Board controls on phones (PO 2026-12-05: the 3D / 2D switch was missing): a column on the right
+     edge with the hints, the 3D switch, the turn buttons (3D: a finger drag only pans) and "fit";
+     pinching replaces the zoom buttons. */
   .board-zoom {
+    flex-direction: column;
+    gap: 6px;
+    right: 8px;
+  }
+  .board-zoom .btn {
+    width: 34px;
+    height: 34px;
+    min-height: 34px;
+    /* darker than on the desktop: the 3D board's hazy horizon is light */
+    background: rgba(20, 16, 14, 0.7);
+  }
+  .board-zoom .board-zoom-step {
     display: none;
   }
 
@@ -445,6 +460,20 @@
     max-width: calc(100% - 24px);
   }
 
+  .board-zoom {
+    bottom: calc(240px + env(safe-area-inset-bottom));
+  }
+  /* Shorter phones: a column would reach the dice, so the controls make one row above the foot
+     and the toasts start above it. */
+  @media (max-height: 760px) {
+    .board-zoom {
+      flex-direction: row;
+    }
+    .toast-stack {
+      bottom: 282px;
+    }
+  }
+
   /* Foot: the hand fan on top, the button row under it. */
   .table-bottom {
     grid-template-columns: minmax(0, 1fr) auto;
@@ -632,6 +661,16 @@
   }
   .dice-sum {
     font-size: 1.2rem;
+  }
+
+  .board-zoom {
+    bottom: 66px;
+    gap: 5px;
+  }
+  .board-zoom .btn {
+    width: 32px;
+    height: 32px;
+    min-height: 32px;
   }
 
   /* Toasts: in the left column between the players and the build buttons, one line each. */
