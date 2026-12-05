@@ -4,7 +4,6 @@
 // hot-seat shell, only their source changes (docs/PROTOCOL.md).
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { Action, GameEvent, PlayerView } from '@hexgame/engine';
-import { defaultStyle } from '@hexgame/engine';
 import { Connection } from '../net/connection';
 import type { AvatarId, BotLevel, ChatMessage, RoomInfo, RoomOptions, ServerMsg } from '../net/protocol';
 import { AFK_BOT_LEVEL, CODE_RE } from '../net/protocol';
@@ -286,16 +285,13 @@ export function OnlineShell({ onHome, onLangToggle, intent }: OnlineShellProps) 
   // Derived screen: room before start -> lobby; started -> game; none -> home.
   const screen = room ? (room.started ? 'game' : 'lobby') : 'home';
 
-  const board = view?.board;
   const names = useMemo<Record<string, string>>(() => {
     const map: Record<string, string> = {};
     room?.seats.forEach((s) => {
-      // A bot's personality (picked by the engine from the board and the seat) follows its name.
-      const style = s.bot && board ? ` · ${t(`style_${defaultStyle({ board }, s.seat).id}`)}` : '';
-      map[s.seat] = s.bot ? `🤖 ${s.name}${style}` : s.afk ? `${s.name} 🤖` : s.name;
+      map[s.seat] = s.bot ? `🤖 ${s.name}` : s.afk ? `${s.name} 🤖` : s.name;
     });
     return map;
-  }, [room, board, t]);
+  }, [room]);
 
   const avatars = useMemo<Record<string, AvatarId | undefined>>(() => {
     const map: Record<string, AvatarId | undefined> = {};
@@ -307,6 +303,8 @@ export function OnlineShell({ onHome, onLangToggle, intent }: OnlineShellProps) 
 
   // Seats played by the server: real bots and the stand-in bots of away players.
   const botSeats = useMemo(() => (room?.seats ?? []).filter((s) => s.bot || s.afk).map((s) => s.seat), [room]);
+  // Room bots show their personality; a human's away-autopilot does not have one.
+  const styledBots = useMemo(() => (room?.seats ?? []).filter((s) => s.bot).map((s) => s.seat), [room]);
   const meAfk = !!room?.seats.find((s) => s.seat === room.you)?.afk;
   const gameOver = !!view?.winner;
   const botLevelName = t(`bot_${AFK_BOT_LEVEL}`);
@@ -360,7 +358,7 @@ export function OnlineShell({ onHome, onLangToggle, intent }: OnlineShellProps) 
         />
       )}
       {screen === 'game' && room && (
-        <NamesProvider names={names} avatars={avatars}>
+        <NamesProvider names={names} avatars={avatars} bots={styledBots}>
           <div className="shell">
             {/* The room code and the home button live in the game's single top bar. */}
             {view ? (

@@ -10,22 +10,34 @@ import { useI18n } from '../i18n';
 
 const NamesCtx = createContext<Record<string, string>>({});
 const AvatarsCtx = createContext<Record<string, AvatarId | undefined>>({});
+const BotsCtx = createContext<readonly string[]>([]);
 
 export function NamesProvider({
   names,
   avatars = {},
+  bots = [],
   children,
 }: {
   names: Record<string, string>;
   /** Portrait per seat (online rooms); seats missing here use their default portrait. */
   avatars?: Record<string, AvatarId | undefined>;
+  /** Seats played by a bot of the room or game (not a human's away-autopilot): their personality is shown. */
+  bots?: readonly string[];
   children: ReactNode;
 }) {
   return (
     <NamesCtx.Provider value={names}>
-      <AvatarsCtx.Provider value={avatars}>{children}</AvatarsCtx.Provider>
+      <AvatarsCtx.Provider value={avatars}>
+        <BotsCtx.Provider value={bots}>{children}</BotsCtx.Provider>
+      </AvatarsCtx.Provider>
     </NamesCtx.Provider>
   );
+}
+
+/** Whether a seat is a bot (see NamesProvider `bots`). */
+export function useIsBot(): (id: PlayerId) => boolean {
+  const bots = useContext(BotsCtx);
+  return (id: PlayerId) => bots.includes(id);
 }
 
 /** Returns a resolver id -> display name (never changes identity between renders). */

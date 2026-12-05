@@ -96,9 +96,9 @@ e2e: tests/local-bots.spec.ts. The hosted server on :8080 was restarted on this 
 `docs/research/BOT_AI_SURVEY.md`. Heuristic: goals by value / expected build time with production and harbor
 ratios (`bot/plan.ts etaRounds`, JSettlers idea), multi-road planning with race check, scarcity and pair synergy in
 placement, robber/steal by threat, discards and trade answers by hand utility, 1:1 and 2:1 offers, 6 personalities
-(`STYLES`, shown after bot names in the UI). 'hard' now searches in `planBot` with 1/4 of the thinking time
+(`STYLES`, shown under bot names in the player strip). 'hard' now searches in `planBot` with 1/4 of the thinking time
 (`SEARCH_TIME_SHARE`); `botAct`/arena 'hard' stay heuristic. Frozen pre-rework bot = arena policy `legacy`.
-Measured vs 3 legacy: heuristic 29% (600 games), hard as served (375 ms search) 41%, expert 200 ms 43% (100 games).
+Measured vs 3 legacy: heuristic 29% (600 games), hard as served (375 ms search) 41%, expert 200 ms 43% (100 games), expert 1500 ms 37.5% (120 games): more thinking time no longer adds strength, next is the search's evaluation.
 As built: names are neutral placeholders (timber/clay/fiber/grain/stone, guard/freeRoads/harvest/claim/relic,
 blocker, longestRoute/largestForce) until the PO picks a theme.
 

@@ -17,10 +17,11 @@ bot ra sao, những gì đã áp dụng vào nhánh này, kết quả đo, và h
 - **Đã làm:** bot mới tính **"bao lâu nữa xây được"** cho từng mục tiêu (ý tưởng của JSettlers), lên kế hoạch
   **đường đi nhiều bước** và né chỗ đối thủ tới trước, **robber nhắm người dẫn đầu**, bỏ bài khi bị 7 sao cho
   ít thiệt nhất, đổi bài theo lợi ích thật, đổi 2:1 khi cần, và **6 tính cách** (Thợ xây, Đại gia, Tướng quân,
-  Thương nhân, Vua đường, Cân bằng) hiện cạnh tên bot. Mức **"Khó" giờ cũng suy nghĩ trước** (tìm kiếm Monte
+  Thương nhân, Vua đường, Cân bằng) hiện ngay dưới tên bot. Mức **"Khó" giờ cũng suy nghĩ trước** (tìm kiếm Monte
   Carlo trong khoảng 1/4 thời gian của "Siêu khó").
-- **Kết quả (đấu với 3 bot "Khó" cũ):** xem bảng ở mục 5. Bot "Khó" mới (có tìm kiếm) và "Siêu khó" mới đều
-  mạnh hơn rõ rệt so với bot "Khó" cũ.
+- **Kết quả (1 bot mới đấu với 3 bot "Khó" cũ, chia đều = 25%):** bot luật mới 29%, **"Khó" mới như trong
+  game 41%**, "Siêu khó" mới 37,5-43% tùy thời gian suy nghĩ. "Siêu khó" chưa mạnh hơn "Khó" một cách rõ ràng:
+  đó là việc tiếp theo (mục 6).
 
 ## 2. Bot hiện tại (trước khi sửa)
 
@@ -123,7 +124,7 @@ Mã: `packages/engine/src/bot/plan.ts` (mới) và `heuristic.ts`, `index.ts`.
 | Robber và cướp bài nhắm người dẫn | Catanatron, người chơi giỏi | Mức đe dọa = điểm công khai + đoán điểm ẩn (số thẻ chưa lật) + tay to; tăng mạnh khi đối thủ còn ≤ 2,5 điểm là thắng. |
 | Bỏ bài khi bị 7 | Hàm đánh giá | Bỏ từng lá sao cho phần còn lại gần các công trình nhất. Khi cầm quá 7 lá cuối lượt: ưu tiên mua thẻ hoặc đổi sang lá cần sau này. |
 | Đổi bài với người | Guhe & Lascarides | Chấp nhận khi trao đổi giúp mình xây nhanh hơn, trừ khi giúp người dẫn đầu; tự đề nghị 1-1 hoặc 2-1 (khi vẫn rẻ hơn ngân hàng/cảng). |
-| 6 tính cách | Civilization | Cân bằng, Thợ xây (nhà, đường), Đại gia (thành phố), Tướng quân (thẻ hiệp sĩ, robber gắt), Thương nhân (đổi bài nhiều), Vua đường (đường dài). Chọn cố định theo bàn + ghế; hiện cạnh tên bot ("🤖 Bot 2 · Thương nhân"). Đo được: tính cách không làm bot yếu đi (28,0% khi ép mọi bot "Cân bằng" so với 28,2% khi để ngẫu nhiên). |
+| 6 tính cách | Civilization | Cân bằng, Thợ xây (nhà, đường), Đại gia (thành phố), Tướng quân (thẻ hiệp sĩ, robber gắt), Thương nhân (đổi bài nhiều), Vua đường (đường dài). Chọn cố định theo bàn + ghế; hiện ngay dưới tên bot trên bàn chơi. Đo được: tính cách không làm bot yếu đi (28,0% khi ép mọi bot "Cân bằng" so với 28,2% khi để ngẫu nhiên). |
 | "Khó" cũng suy nghĩ | MCTS | Trong game (server và chơi cùng máy), "Khó" dùng tìm kiếm Monte Carlo với 1/4 thời gian của "Siêu khó" (mặc định 375 ms mỗi quyết định). "Dễ" và "Vừa" vẫn dùng luật, trả lời ngay. |
 
 Công cụ đo mới:
@@ -143,7 +144,7 @@ Mọi trận: 4 người, bàn cơ bản, ghế xoay vòng mỗi ván, chia đ�
 | Khó mới, chỉ luật (`botAct`, arena `hard`) | 600 | 29% |
 | **Khó mới như trong game** (tìm kiếm 375 ms) | 100 | **41%** |
 | Siêu khó mới (tìm kiếm 200 ms) | 100 | 43% |
-| Siêu khó mới như trong game (1500 ms) | 60 | RESULT_EXPERT |
+| Siêu khó mới như trong game (1500 ms) | 120 | 37,5% |
 
 Thống kê một bot "Khó" mới (luật) so với "Khó" cũ, trung bình mỗi ván (80 ván):
 
@@ -154,6 +155,13 @@ Thống kê một bot "Khó" mới (luật) so với "Khó" cũ, trung bình m�
 
 Bot mới lên thành phố sớm hơn 10 lượt, đánh hiệp sĩ nhiều hơn (giữ "quân đội lớn nhất" 44% số ván so với 8%).
 Bot mới xây ít nhà mới hơn (1,7 so với 2,6); thử tăng giá trị nhà/đường không giúp thắng nhiều hơn.
+
+**Lưu ý thẳng thắn:** với bot mới, tăng thời gian suy nghĩ từ 0,2-0,4 giây lên 1,5 giây **không** cho thấy mạnh
+hơn (37,5% so với 41-43%; chênh lệch nằm trong sai số của 100-120 ván). Tức là hiện "Siêu khó" chỉ ngang "Khó"
+mới; muốn "Siêu khó" mạnh hơn hẳn thì phải sửa hàm đánh giá và chính sách chơi thử của tìm kiếm (mục 6, ý 2-3).
+Bản trước (PLAN.md, 2026-11) thì thời gian càng dài càng mạnh, vì khi đó luật chọn ứng viên yếu hơn nên tìm
+kiếm sửa được nhiều hơn. Trong ván mở rộng (Strongholds, Tidelands, Highlands) tìm kiếm không chạy (thông tin
+ẩn của bản mở rộng chưa được mô phỏng), nên "Khó" và "Siêu khó" đều chơi bằng luật mới.
 
 Mỗi lần đo 400 ván có sai số khoảng ±2 điểm phần trăm; 100 ván khoảng ±4-5 điểm. Các thử nghiệm tham số
 (giá trị nhà, đường, thành phố, thẻ; nhìn trước 1, 2 hay 3 vòng) đều nằm trong sai số nên giữ cấu hình hiện

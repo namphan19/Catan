@@ -4,9 +4,9 @@
 // player whose move it is gets a gold glow and a larger portrait. Every medallion is a button that
 // opens the full public details (pieces left, guards, ...) in the player dialog.
 import type { ReactNode } from 'react';
-import { baseConfig, type PlayerId, type PlayerView } from '@hexgame/engine';
+import { baseConfig, defaultStyle, type PlayerId, type PlayerView } from '@hexgame/engine';
 import { useI18n } from '../i18n';
-import { useAvatar, useName } from '../shell/names';
+import { useAvatar, useIsBot, useName } from '../shell/names';
 import { assetUrl } from '../board/assets';
 import { playerColor, playerInk } from '../ui/colors';
 import { SeatDot } from '../ui/SeatDot';
@@ -30,6 +30,7 @@ export function PlayerCards({
 }) {
   const { t } = useI18n();
   const name = useName();
+  const isBot = useIsBot();
   const avatar = useAvatar();
   const actors = actorsOf(view);
   const compact = view.players.length > 4;
@@ -88,9 +89,12 @@ export function PlayerCards({
               <span className="seat-name" title={name(p.id)}>
                 {name(p.id)}
               </span>
-              {acting || me ? (
+              {acting || me || isBot(p.id) ? (
                 <span className="seat-tag">
-                  {[acting ? t('turnTag') : '', me ? t('you') : ''].filter(Boolean).join(' · ')}
+                  {/* A bot's personality (engine bot/plan.ts, fixed per board and seat). */}
+                  {[acting ? t('turnTag') : '', me ? t('you') : '', isBot(p.id) ? t(`style_${defaultStyle(view, p.id).id}`) : '']
+                    .filter(Boolean)
+                    .join(' · ')}
                 </span>
               ) : null}
               <span className="seat-sub">

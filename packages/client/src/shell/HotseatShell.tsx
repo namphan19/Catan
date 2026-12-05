@@ -29,7 +29,7 @@ export interface HotseatShellProps {
 
 export function HotseatShell(props: HotseatShellProps) {
   return (
-    <NamesProvider names={props.names}>
+    <NamesProvider names={props.names} bots={props.botSeats}>
       <ShellInner {...props} />
     </NamesProvider>
   );
