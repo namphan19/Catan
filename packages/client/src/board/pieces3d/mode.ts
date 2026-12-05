@@ -5,10 +5,25 @@ import { useEffect, useState } from 'react';
 import { SIZE } from '../geom';
 
 const KEY = 'boschtan.pieces3d';
-const DEFAULT = true;
 
-/** `?pieces3d=0|1` in the URL wins (tests, screenshots), then the saved choice. */
+/** Phone screens (the media query of table/mobile.css). */
+const PHONE = '(max-width: 640px), (max-height: 520px) and (max-width: 1000px)';
+
+/**
+ * 3D unless the player chose otherwise; phones start on the flat 2D board (PO 2026-12-05: the
+ * tilted board is small and hard to tap on a phone). The 3D button on the board switches.
+ */
+function defaultPieces3D(): boolean {
+  try {
+    return !window.matchMedia?.(PHONE).matches;
+  } catch {
+    return true;
+  }
+}
+
+/** `?pieces3d=0|1` in the URL wins (tests, screenshots), then the saved choice, then the screen. */
 export function readPieces3D(): boolean {
+  const DEFAULT = defaultPieces3D();
   try {
     const q = new URLSearchParams(window.location.search).get('pieces3d');
     if (q === '0' || q === '1') return q === '1';

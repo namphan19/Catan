@@ -1038,49 +1038,51 @@ export function Board({
               {renderInspect(inspect.hex)}
             </div>
           )}
-          <div className="board-zoom">
-            {controls}
-            <button
-              type="button"
-              className={`btn btn-icon board-3d-toggle${p3dOn ? ' on' : ''}`}
-              aria-pressed={p3dOn}
-              aria-label={t('board_pieces3d')}
-              title={t('board_pieces3d')}
-              onClick={togglePieces3D}
-            >
-              3D
-            </button>
-            {view3d && (
-              <>
-                <button type="button" className="btn btn-icon board-spin" data-dir="left" onClick={() => spinBy(-SPIN_STEP)} aria-label={t('board_spinLeft')} title={t('board_spinLeft')}>
-                  <SpinIcon mirror />
-                </button>
-                <button type="button" className="btn btn-icon board-spin" data-dir="right" onClick={() => spinBy(SPIN_STEP)} aria-label={t('board_spinRight')} title={t('board_spinRight')}>
-                  <SpinIcon />
-                </button>
-              </>
-            )}
-            <button type="button" className="btn btn-icon" onClick={() => zoomBy(1.25)} aria-label={t('board_zoomIn')}>
-              <GameIcon name="plus" size={18} />
-            </button>
-            <button type="button" className="btn btn-icon" onClick={() => zoomBy(0.8)} aria-label={t('board_zoomOut')}>
-              <GameIcon name="minus" size={18} />
-            </button>
-            <button
-              type="button"
-              className="btn btn-icon"
-              onClick={() => {
-                stopAnim();
-                savedTf.current = null;
-                setTf({ s: 1, tx: 0, ty: 0 });
-                // Back to the home side by the shortest way round.
-                if (view3d) orbitTo({ spin: homeSpin + Math.round((orbitRef.current.spin - homeSpin) / 360) * 360, tilt: TILT_DEFAULT });
-              }}
-              aria-label={t('board_reset')}
-            >
-              <GameIcon name="fit" size={18} />
-            </button>
-          </div>
+        </div>
+        {/* Outside the wrap: the 3D board's perspective makes the wrap a stacking context, which put
+            these buttons under the table's HUD scrims (dimmed on the 3D board). */}
+        <div className="board-zoom">
+          {controls}
+          <button
+            type="button"
+            className={`btn btn-icon board-3d-toggle${p3dOn ? ' on' : ''}`}
+            aria-pressed={p3dOn}
+            aria-label={t('board_pieces3d')}
+            title={t('board_pieces3d')}
+            onClick={togglePieces3D}
+          >
+            3D
+          </button>
+          {view3d && (
+            <>
+              <button type="button" className="btn btn-icon board-spin" data-dir="left" onClick={() => spinBy(-SPIN_STEP)} aria-label={t('board_spinLeft')} title={t('board_spinLeft')}>
+                <SpinIcon mirror />
+              </button>
+              <button type="button" className="btn btn-icon board-spin" data-dir="right" onClick={() => spinBy(SPIN_STEP)} aria-label={t('board_spinRight')} title={t('board_spinRight')}>
+                <SpinIcon />
+              </button>
+            </>
+          )}
+          <button type="button" className="btn btn-icon board-zoom-step" onClick={() => zoomBy(1.25)} aria-label={t('board_zoomIn')}>
+            <GameIcon name="plus" size={18} />
+          </button>
+          <button type="button" className="btn btn-icon board-zoom-step" onClick={() => zoomBy(0.8)} aria-label={t('board_zoomOut')}>
+            <GameIcon name="minus" size={18} />
+          </button>
+          <button
+            type="button"
+            className="btn btn-icon"
+            onClick={() => {
+              stopAnim();
+              savedTf.current = null;
+              setTf({ s: 1, tx: 0, ty: 0 });
+              // Back to the home side by the shortest way round.
+              if (view3d) orbitTo({ spin: homeSpin + Math.round((orbitRef.current.spin - homeSpin) / 360) * 360, tilt: TILT_DEFAULT });
+            }}
+            aria-label={t('board_reset')}
+          >
+            <GameIcon name="fit" size={18} />
+          </button>
         </div>
       </Pieces3DContext.Provider>
       </OrientContext.Provider>

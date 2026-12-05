@@ -212,6 +212,48 @@ test('portrait: the menu holds the shell buttons; the base game has no side shee
   expect(errors()).toEqual([]);
 });
 
+// PO 2026-12-05: on phones the 3D board was hard to use and there was no way to switch it off (the
+// board's buttons were hidden). Phones now start on the flat 2D board; the board keeps a small
+// column / row of buttons: hints, 3D, the turn buttons (3D) and "fit" (pinch replaces + / -).
+for (const orient of ['portrait', 'landscape'] as const) {
+  test(`${orient}: the board starts flat on phones; the 3D button switches and is remembered`, async ({ page }, testInfo) => {
+    test.setTimeout(90_000);
+    const errors = captureErrors(page);
+    if (orient === 'landscape') await page.setViewportSize({ width: 844, height: 390 });
+    await loadFixture(page, 'strongholds-warden.json');
+    const toggle = page.locator('.board-3d-toggle');
+    await expect(toggle).toBeVisible();
+    await expect(toggle).toHaveAttribute('aria-pressed', 'false');
+    await expect(page.locator('.board-wrap-3d')).toHaveCount(0);
+    await expect(page.locator('.board-zoom .board-zoom-step').first()).toBeHidden();
+    await expectFitsScreen(page);
+    // The buttons stay clear of the dice and the hand / primary button.
+    const zoom = await box(page, '.board-zoom');
+    const dice = await box(page, '.hud-tr');
+    const primary = await box(page, '.act-primary');
+    expect(zoom.y).toBeGreaterThanOrEqual(dice.y + dice.height - 1);
+    expect(zoom.y + zoom.height).toBeLessThanOrEqual(primary.y + 1);
+
+    await toggle.tap();
+    await expect(toggle).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.locator('.board-wrap-3d')).toHaveCount(1);
+    await expect(page.locator('.board-spin')).toHaveCount(2);
+    // Not dimmed by the HUD scrims: the top element at the button is the button itself.
+    const onTop = await toggle.evaluate((b) => {
+      const r = b.getBoundingClientRect();
+      return b.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2));
+    });
+    expect(onTop).toBe(true);
+    expect(await page.evaluate(() => localStorage.getItem('boschtan.pieces3d'))).toBe('1');
+    await page.waitForTimeout(800);
+    await clearHover(page);
+    await page.screenshot({ path: shotPath(`mobile-3d-${orient}.png`, testInfo.project.name) });
+    await toggle.tap();
+    await expect(page.locator('.board-wrap-3d')).toHaveCount(0);
+    expect(errors()).toEqual([]);
+  });
+}
+
 test('portrait: the Tidelands sheet opens over the board, closes, and building a cog arms the board', async ({ page }, testInfo) => {
   const errors = captureErrors(page);
   await loadFixture(page, 'tidelands-firstLandfall.json');
