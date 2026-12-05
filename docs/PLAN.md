@@ -92,6 +92,13 @@ seat to Human or a bot level (at least one human); bots run in the browser via `
 1.5 s per searched decision, "... is thinking" in the strip), the view always stays on a human seat, the pass-device
 cover only appears between humans. The trade dialog opened for an offer now closes itself when that offer is gone.
 e2e: tests/local-bots.spec.ts. The hosted server on :8080 was restarted on this build (no rooms were open).
+2026-12-05, PO ("bots are monotonous, no clear strategy, even hard is easy"): bot rework, research and numbers in
+`docs/research/BOT_AI_SURVEY.md`. Heuristic: goals by value / expected build time with production and harbor
+ratios (`bot/plan.ts etaRounds`, JSettlers idea), multi-road planning with race check, scarcity and pair synergy in
+placement, robber/steal by threat, discards and trade answers by hand utility, 1:1 and 2:1 offers, 6 personalities
+(`STYLES`, shown after bot names in the UI). 'hard' now searches in `planBot` with 1/4 of the thinking time
+(`SEARCH_TIME_SHARE`); `botAct`/arena 'hard' stay heuristic. Frozen pre-rework bot = arena policy `legacy`.
+Measured vs 3 legacy: heuristic 29% (600 games), hard as served (375 ms search) 41%, expert 200 ms 43% (100 games).
 As built: names are neutral placeholders (timber/clay/fiber/grain/stone, guard/freeRoads/harvest/claim/relic,
 blocker, longestRoute/largestForce) until the PO picks a theme.
 

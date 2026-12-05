@@ -18,6 +18,11 @@ in `packages/engine/src/rules/tidelands/scenarios.ts`); art still needed for Tid
 Highlands: `docs/RULES_HIGHLANDS.md` (map in `packages/engine/src/rules/highlands/config.ts`), art still needed:
 `docs/ART_HIGHLANDS.md`. Its rulebook source lives outside git in `data/raw/inkas/` (git-ignored).
 
+Bots (`packages/engine/src/bot/`): rule bot `heuristic.ts` + build-time planning and personalities `plan.ts`,
+Monte Carlo search `search.ts` ('hard' and 'expert' search in `planBot`); research, measurements and next steps in
+`docs/research/BOT_AI_SURVEY.md`. Measure every bot change in the arena against the frozen pre-rework bot:
+`arena 100 hard,legacy,legacy,legacy` (`fuzz/baseline/`), averages per bot with `fuzz/botStats.ts`.
+
 ## Network access (no proxy)
 
 This machine has direct internet access: do NOT use a proxy and do not set `HTTP_PROXY`/`HTTPS_PROXY`

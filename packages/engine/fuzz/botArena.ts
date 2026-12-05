@@ -1,13 +1,16 @@
 // Bot arena: full games between seat policies, with the fuzzer's invariants checked after every action.
 // Usage: pnpm --filter @hexgame/engine arena [games=40] [lineup=hard,random,random,random] [strongholds]
-//   lineup: comma-separated seat policies: easy | normal | hard | random (seats rotate every game).
+//   lineup: comma-separated seat policies: easy | normal | hard | expert | random | legacy (seats rotate every game).
+//   legacy = the 'hard' heuristic as it was before the 2026-12 bot rework (fuzz/baseline/heuristic-v1.ts),
+//   kept as a fixed yardstick for measuring bot changes.
 import {
   applyAction, createGame, decide, expertDecide, getLegalActions, getPlayerView, randInt, seedRng, validateAction,
   type Action, type BotLevel, type GameState, type PlayerId, type RngState,
 } from '../src';
 import { checkInvariants, initialTotals, parseMode } from './randomGame';
+import { decide as legacyDecide } from './baseline/heuristic-v1';
 
-export type Policy = BotLevel | 'random';
+export type Policy = BotLevel | 'random' | 'legacy';
 
 /** Thinking time per searched decision of 'expert' seats (env ARENA_MS, default 200 ms). */
 const SEARCH_MS = Number(process.env.ARENA_MS ?? 200);
@@ -71,8 +74,9 @@ export function playArenaGame(
     }
     const t0 = performance.now();
     const view = getPlayerView(s, id);
-    const bo = { level: pol, tradeTimedOut: timedOut };
-    const a = pol === 'expert' ? expertDecide(view, legal, { ...bo, search: SEARCH_OPTS }) : decide(view, legal, bo);
+    const bo = { level: pol === 'legacy' ? ('hard' as const) : pol, tradeTimedOut: timedOut, style: process.env.ARENA_STYLE };
+    const a = pol === 'legacy' ? legacyDecide(view, legal, bo)
+      : pol === 'expert' ? expertDecide(view, legal, { ...bo, search: SEARCH_OPTS }) : decide(view, legal, bo);
     out.botMs += performance.now() - t0;
     out.botCalls++;
     if (!a) return null;

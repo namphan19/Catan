@@ -4,6 +4,7 @@
 // hot-seat shell, only their source changes (docs/PROTOCOL.md).
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { Action, GameEvent, PlayerView } from '@hexgame/engine';
+import { defaultStyle } from '@hexgame/engine';
 import { Connection } from '../net/connection';
 import type { AvatarId, BotLevel, ChatMessage, RoomInfo, RoomOptions, ServerMsg } from '../net/protocol';
 import { AFK_BOT_LEVEL, CODE_RE } from '../net/protocol';
@@ -285,13 +286,16 @@ export function OnlineShell({ onHome, onLangToggle, intent }: OnlineShellProps) 
   // Derived screen: room before start -> lobby; started -> game; none -> home.
   const screen = room ? (room.started ? 'game' : 'lobby') : 'home';
 
+  const board = view?.board;
   const names = useMemo<Record<string, string>>(() => {
     const map: Record<string, string> = {};
     room?.seats.forEach((s) => {
-      map[s.seat] = s.bot ? `🤖 ${s.name}` : s.afk ? `${s.name} 🤖` : s.name;
+      // A bot's personality (picked by the engine from the board and the seat) follows its name.
+      const style = s.bot && board ? ` · ${t(`style_${defaultStyle({ board }, s.seat).id}`)}` : '';
+      map[s.seat] = s.bot ? `🤖 ${s.name}${style}` : s.afk ? `${s.name} 🤖` : s.name;
     });
     return map;
-  }, [room]);
+  }, [room, board, t]);
 
   const avatars = useMemo<Record<string, AvatarId | undefined>>(() => {
     const map: Record<string, AvatarId | undefined> = {};

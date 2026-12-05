@@ -5,10 +5,11 @@ import type { PlayerView } from '../view';
 import { getLegalActions, validateAction } from '../engine';
 import { getPlayerView } from '../view';
 import { bagHas } from '../bag';
-import { decide, type BotOptions } from './heuristic';
+import { decide, type BotLevel, type BotOptions } from './heuristic';
 import { SearchRun, searchCandidates, searchDecide, type SearchOptions } from './search';
 
-export { decide, pips, rankActions, type BotLevel, type BotOptions } from './heuristic';
+export { decide, defaultStyle, pips, rankActions, type BotLevel, type BotOptions } from './heuristic';
+export { STYLES, styleById, type Style } from './plan';
 export {
   SearchRun, determinize, evaluate, searchCandidates, searchDecide, type SearchOptions, type SearchStats,
 } from './search';
@@ -82,23 +83,32 @@ export function botRespondWaitMs(
   return humanCouldAccept ? delayMs - waited : 0;
 }
 
+/**
+ * Share of the caller's thinking time each level spends searching in planBot (servers, browser).
+ * 'hard' thinks briefly (about a quarter of 'expert'), so it plays ahead too but answers fast;
+ * levels not listed never search. botAct (tests, arena) keeps 'hard' on the plain heuristic.
+ */
+export const SEARCH_TIME_SHARE: Partial<Record<BotLevel, number>> = { hard: 0.25, expert: 1 };
+
 export type BotPlan =
   | { kind: 'now'; action: Action | null }
   /** Step `run` (run.step(ms)) until it is done, then call finish() for the checked action. */
   | { kind: 'search'; run: SearchRun; finish: () => Action | null };
 
 /**
- * Incremental version of botAct for servers: decisions the expert searches come back as a SearchRun
+ * Incremental version of botAct for servers: decisions a searching level (SEARCH_TIME_SHARE) searches come back as a SearchRun
  * the caller steps in small slices (so it can keep serving other requests); everything else is
  * answered at once. finish() must be called on the same state the plan was made for.
  */
 export function planBot(state: GameState, id: PlayerId, opts: BotOptions & { search?: SearchOptions } = {}): BotPlan {
-  if (opts.level !== 'expert' || state.winner) return { kind: 'now', action: botAct(state, id, opts) };
+  const share = SEARCH_TIME_SHARE[opts.level ?? 'normal'];
+  if (!share || state.winner) return { kind: 'now', action: botAct(state, id, opts) };
   const legal = getLegalActions(state, id);
   const view = getPlayerView(state, id);
   const cands = legal.length ? searchCandidates(view, legal, opts.search?.candidates) : null;
   if (!cands) return { kind: 'now', action: botAct(state, id, { ...opts, level: 'hard' }) };
-  const run = new SearchRun(view, cands, opts.search);
+  const search = opts.search?.timeMs !== undefined ? { ...opts.search, timeMs: opts.search.timeMs * share } : opts.search;
+  const run = new SearchRun(view, cands, search);
   const finish = (): Action | null => {
     let a = run.best();
     if (a?.t === 'endTurn') {

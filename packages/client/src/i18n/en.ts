@@ -431,6 +431,13 @@ export const en: Record<string, string> = {
   bot_hard: 'Hard',
   bot_expert: 'Expert',
   bot_name: 'Bot {n} ({level})',
+  // Bot personalities (engine bot/plan.ts STYLES), shown after a bot's name during the game.
+  style_balanced: 'Balanced',
+  style_builder: 'Builder',
+  style_tycoon: 'Tycoon',
+  style_warlord: 'Warlord',
+  style_merchant: 'Merchant',
+  style_roadbaron: 'Road baron',
   home_seatKind: 'Who plays seat {n}',
   home_seatHuman: 'Human',
   home_needHuman: 'At least one seat must be a human player.',

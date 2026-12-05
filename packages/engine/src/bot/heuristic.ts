@@ -3,6 +3,9 @@
 // current window is scored and the best one is played; ending the turn scores 0, so the bot keeps
 // building while something is worth more than stopping. Extension actions (e.g. "sh:*") get generic
 // scores so games with an expansion never stall.
+// 2026-12 rework (docs/research/BOT_AI_SURVEY.md): the goal is the build with the best value per expected
+// waiting time (plan.ts etaRounds), roads follow a multi-step plan, the robber goes for the leader, and each
+// bot plays with a personality (plan.ts STYLES).
 import type { Action, Bag, EdgeId, HexId, PlayerId, VertexId } from '../types';
 import type { PlayerView, PublicPlayer } from '../view';
 import type { Graph } from '../board/graph';
@@ -16,6 +19,7 @@ import {
 } from './sea';
 import { SCENARIOS } from '../rules/tidelands/scenarios';
 import { WONDERS } from '../rules/tidelands/works';
+import { STYLES, etaRounds, styleById, type Style } from './plan';
 
 /** 'expert' searches (bot/search.ts); its heuristic fallback plays like 'hard'. */
 export type BotLevel = 'easy' | 'normal' | 'hard' | 'expert';
@@ -25,6 +29,9 @@ export interface BotOptions {
   /** The bot's own trade offer has waited long enough: settle it (best answer so far, or cancel)
    *  even if not everyone has answered. */
   tradeTimedOut?: boolean;
+  /** Personality (bot/plan.ts STYLES id). Default: picked from the board and the seat, so every bot
+   *  at a table tends to play a different game. */
+  style?: string;
 }
 
 interface Level {
@@ -65,9 +72,20 @@ interface Ctx {
   /** Highlands: my active tribe and how close it is to its goal (null in other games). */
   hl: HlInfo | null;
   plan?: { targets: SeaTarget[]; dists: Array<Record<VertexId, number>> };
+  /** Expected cards per round (every player rolls once), per resource. */
+  rate: Bag;
+  /** My trade ratio per resource (bank 4, harbors 3 / 2). */
+  ratio: Record<string, number>;
+  style: Style;
+  /** Board scarcity factor per resource (scarce resources are worth more). */
+  scarcity: Record<string, number>;
+  /** Cached per decision. */
+  goals?: GoalOption[];
+  roads?: RoadPlan;
 }
 
 // ---------- small helpers ----------
+
 
 /** Highlands: buildings of a tribe in decline (they produce, block roads and can be built over). */
 const isRuinKind = (kind: string | undefined): boolean => kind === 'ruin' || kind === 'ruinCity';
@@ -143,7 +161,7 @@ function resWeight(c: Ctx, r: string): number {
   const base: Record<string, number> = early
     ? { timber: 1.1, clay: 1.1, fiber: 0.9, grain: 1.05, stone: 0.85 }
     : { timber: 0.9, clay: 0.9, fiber: 0.85, grain: 1.15, stone: 1.15 };
-  return base[r] ?? GOOD_WEIGHT[r] ?? 1;
+  return (base[r] ?? GOOD_WEIGHT[r] ?? 1) * (c.scarcity[r] ?? 1);
 }
 
 // ---------- board evaluation ----------
@@ -163,12 +181,41 @@ function vertexValue(c: Ctx, v: VertexId): number {
     kinds.add(r);
   }
   for (const k of kinds) if (!c.prod[k]) sc += GOOD_WEIGHT[k] !== undefined ? 0.6 : 1.5;
+  sc += synergy(c, v);
   for (const hb of c.view.board.harbors) {
     if (!hb.vertices.includes(v)) continue;
     if (hb.kind === 'any') sc += 1;
     else sc += (c.prod[hb.kind] ?? 0) + (kinds.has(hb.kind) ? 3 : 0) >= 5 ? 2.5 : 0.4;
   }
   return sc;
+}
+
+/**
+ * Strategy fit of a spot: the two classic engines are timber+clay (roads, settlements) and
+ * grain+stone (cities, cards). A spot that completes a pair is worth more than its pips alone;
+ * a second hex on a number I already have adds variance, not production, and counts a little less.
+ */
+function synergy(c: Ctx, v: VertexId): number {
+  const add: Bag = {};
+  let dup = 0;
+  const mine = new Set<number>();
+  for (const [w, b] of Object.entries(c.view.pieces.buildings)) {
+    if (b.owner !== c.me || w === v) continue;
+    for (const h of c.g.vertexHexes[w]) if (c.hexes[h]?.token) mine.add(c.hexes[h].token!);
+  }
+  for (const h of c.g.vertexHexes[v]) {
+    const r = resOf(c, h);
+    const t = c.hexes[h]?.token;
+    if (!r || !t) continue;
+    add[r] = (add[r] ?? 0) + pips(t);
+    if (mine.has(t)) dup += pips(t);
+  }
+  const pair = (p: Bag, a: string, b: string) => Math.min(p[a] ?? 0, p[b] ?? 0);
+  const after: Bag = { ...c.prod };
+  for (const [r, n] of Object.entries(add)) after[r] = (after[r] ?? 0) + n;
+  const gain =
+    pair(after, 'timber', 'clay') - pair(c.prod, 'timber', 'clay') + pair(after, 'grain', 'stone') - pair(c.prod, 'grain', 'stone');
+  return gain * 0.18 * (c.view.phase.k === 'setup' ? 1.3 : 1) - dup * 0.12;
 }
 
 const openSpot = (c: Ctx, v: VertexId): boolean => satisfiesDistanceRule(c.g, c.view.pieces, v);
@@ -227,6 +274,83 @@ function mySpots(c: Ctx): VertexId[] {
   );
 }
 
+// ---------- road planning (several roads ahead) ----------
+
+interface RoadPlan {
+  /** Best target value reached through each first road (keyed by the edge to build now). */
+  byEdge: Record<EdgeId, number>;
+  /** The best open spot reachable by roads: where it is and how many roads it takes. */
+  best: { v: VertexId; len: number; value: number } | null;
+}
+
+const ROAD_DEPTH = 4;
+
+/** Edges a road may go on (land paths only; sea maps use the cog planner instead). */
+const roadEdgeOk = (c: Ctx, e: EdgeId): boolean => !c.hl || landEdge(c, e);
+
+/**
+ * Breadth-first search from a player's network over free edges: how many new roads each vertex needs
+ * and which first roads lead there on a shortest path. A road cannot continue through someone
+ * else's building.
+ */
+function roadBfs(c: Ctx, who: (id: PlayerId) => boolean): { dist: Record<VertexId, number>; first: Record<VertexId, Set<EdgeId>> } {
+  const pieces = c.view.pieces;
+  const dist: Record<VertexId, number> = {};
+  const first: Record<VertexId, Set<EdgeId>> = {};
+  let frontier: VertexId[] = [];
+  for (const v of c.g.vertices) {
+    const b = pieces.buildings[v];
+    const own = b ? who(b.owner) && !isRuinKind(b.kind) : c.g.vertexEdges[v].some((e) => !!pieces.roads[e] && who(pieces.roads[e]));
+    if (own) {
+      dist[v] = 0;
+      first[v] = new Set();
+      frontier.push(v);
+    }
+  }
+  for (let d = 1; d <= ROAD_DEPTH && frontier.length; d++) {
+    const next: VertexId[] = [];
+    for (const u of frontier) {
+      const bu = pieces.buildings[u];
+      if (d > 1 && bu && !who(bu.owner)) continue; // blocked by someone else's building
+      for (const e of c.g.vertexEdges[u]) {
+        if (pieces.roads[e] || pieces.ships?.[e] || !roadEdgeOk(c, e)) continue;
+        const [a, b] = c.g.edgeEnds[e];
+        const w = a === u ? b : a;
+        if (dist[w] !== undefined && dist[w] < d) continue;
+        if (dist[w] === undefined) {
+          dist[w] = d;
+          first[w] = new Set();
+          next.push(w);
+        }
+        if (d === 1) first[w].add(e);
+        else for (const f of first[u]) first[w].add(f);
+      }
+    }
+    frontier = next;
+  }
+  return { dist, first };
+}
+
+/** Where my roads should head: open spots weighed by value, distance and who gets there first. */
+function roadPlan(c: Ctx): RoadPlan {
+  if (c.roads) return c.roads;
+  const mine = roadBfs(c, (id) => id === c.me);
+  const theirs = roadBfs(c, (id) => id !== c.me);
+  const byEdge: Record<EdgeId, number> = {};
+  let best: RoadPlan['best'] = null;
+  for (const [v, d] of Object.entries(mine.dist)) {
+    if (d < 1 || !openSpot(c, v) || !settleOk(c, v)) continue;
+    const od = theirs.dist[v];
+    // A rival as close or closer will probably settle there first (they also move before my next turn).
+    const contest = od === undefined ? 1 : od < d ? 0.3 : od === d ? 0.65 : od === d + 1 ? 0.9 : 1;
+    const value = vertexValue(c, v) * Math.pow(0.8, d - 1) * contest;
+    if (!best || value > best.value) best = { v, len: d, value };
+    for (const e of mine.first[v]) byEdge[e] = Math.max(byEdge[e] ?? 0, value);
+  }
+  c.roads = { byEdge, best };
+  return c.roads;
+}
+
 /** Scenario limits the bot knows about: numbered land (castaways), no weavers' islets (silk). */
 function settleOk(c: Ctx, v: VertexId): boolean {
   const hs = c.g.vertexHexes[v];
@@ -271,44 +395,105 @@ function myWonder(c: Ctx): (typeof WONDERS)[number] | null {
   return id ? WONDERS.find((x) => x.id === id) ?? null : null;
 }
 
-/** The build I am saving for: the cheapest useful one, with mild preferences. */
-function chooseGoal(c: Ctx): Goal | null {
-  const opts: { g: Goal; w: number }[] = [];
+interface GoalOption {
+  g: Goal;
+  /** Worth in rough victory-point units (1 = a plain settlement on nothing). */
+  value: number;
+}
+
+/** Largest-force race: my guards (played + in hand) against the holder's. */
+function armyChance(c: Ctx): number {
+  if (!(c.cfg.awards.largestForce.vp > 0)) return 0;
+  const holder = c.view.awards.largestForce;
+  if (holder === c.me) return 0.1;
+  const mineN = forceCount(c.mine, c.cfg) + [...(c.mine.cards ?? []), ...(c.mine.newCards ?? [])].filter((x) => x === 'guard').length;
+  const holderP = holder ? c.view.players.find((p) => p.id === holder) : undefined;
+  const target = Math.max(c.cfg.awards.largestForce.min, holderP ? forceCount(holderP, c.cfg) + 1 : 0);
+  const gap = target - mineN;
+  return gap <= 1 ? 0.45 : gap === 2 ? 0.25 : 0.08;
+}
+
+/**
+ * Every build worth saving for now, with its value. Values are in VP-like units: the VP itself plus
+ * what the build adds to my production (vertexValue / 12), scaled by the bot's personality.
+ */
+function goalOptions(c: Ctx): GoalOption[] {
+  if (c.goals) return c.goals;
+  const opts: GoalOption[] = [];
   const costs = c.cfg.costs;
   const supply = c.mine.supply;
-  const hasSettlement = Object.values(c.view.pieces.buildings).some(
-    (b) => b.owner === c.me && b.kind === 'settlement',
-  );
+  const st = c.style;
+  const mySettlements = Object.entries(c.view.pieces.buildings).filter(([, b]) => b.owner === c.me && b.kind === 'settlement');
   // Highlands: one city per tribe.
-  if ((supply.city ?? 0) > 0 && hasSettlement && costs.city && !c.hl?.activeCity) opts.push({ g: { what: 'city', cost: costs.city }, w: -0.3 });
+  if ((supply.city ?? 0) > 0 && mySettlements.length && costs.city && !c.hl?.activeCity) {
+    const best = Math.max(...mySettlements.map(([v]) => vertexValue(c, v)));
+    opts.push({ g: { what: 'city', cost: costs.city }, value: (1 + best / 12) * st.city });
+  }
   if ((supply.settlement ?? 0) > 0 && costs.settlement) {
-    if (mySpots(c).length) opts.push({ g: { what: 'settlement', cost: costs.settlement }, w: -0.5 });
-    else {
-      if ((supply.road ?? 0) > 0 && costs.road) opts.push({ g: { what: 'road', cost: costs.road }, w: 0.5 });
+    const spots = mySpots(c);
+    if (spots.length) {
+      const best = Math.max(...spots.map((v) => vertexValue(c, v)));
+      opts.push({ g: { what: 'settlement', cost: costs.settlement }, value: (1 + best / 12) * st.settlement });
+    } else {
+      if ((supply.road ?? 0) > 0 && costs.road) {
+        const plan = c.sea ? null : roadPlan(c).best;
+        if (plan && plan.len <= Math.min(ROAD_DEPTH, supply.road ?? 0)) {
+          // Roads toward the spot, then the settlement: saved for as one plan.
+          const total: Bag = { ...costs.settlement };
+          for (const [r, n] of Object.entries(costs.road)) total[r] = (total[r] ?? 0) + n * plan.len;
+          opts.push({ g: { what: 'road', cost: total }, value: (1 + plan.value / 12) * 0.92 * st.road });
+        } else opts.push({ g: { what: 'road', cost: costs.road }, value: 0.45 * st.road });
+      }
       // Sea maps: when the land is full, sail for new coasts.
       if (c.sea && (supply.ship ?? 0) > 0 && costs.ship && seaPlan(c).targets.length)
-        opts.push({ g: { what: 'ship', cost: costs.ship }, w: 0.2 });
+        opts.push({ g: { what: 'ship', cost: costs.ship }, value: 0.9 });
     }
   }
   // Corsair coves: the line of cogs to the fort is the way to win.
   const cv = c.sea?.sea.coves;
   if (cv && (cv.lairs[c.me] ?? 0) > 0 && (supply.ship ?? 0) > 0 && costs.ship)
-    opts.push({ g: { what: 'ship', cost: costs.ship }, w: -0.4 });
+    opts.push({ g: { what: 'ship', cost: costs.ship }, value: 1.5 });
   const wonder = myWonder(c);
-  if (wonder && (c.sea?.sea.works?.levels[c.me] ?? 0) < 4) opts.push({ g: { what: 'wonder', cost: wonder.cost }, w: -1.5 });
-  if (c.view.bank.deckCount > 0 && costs.card) opts.push({ g: { what: 'card', cost: costs.card }, w: 1.2 });
+  if (wonder && (c.sea?.sea.works?.levels[c.me] ?? 0) < 4) opts.push({ g: { what: 'wonder', cost: wonder.cost }, value: 3 });
+  if (c.view.bank.deckCount > 0 && costs.card) {
+    // A card: a guard (robber + force race), sometimes a point or a progress card.
+    opts.push({ g: { what: 'card', cost: costs.card }, value: (0.55 + armyChance(c)) * st.card });
+  }
+  c.goals = opts;
+  return opts;
+}
+
+/** Rounds until I can pay for `cost` with `hand`, my production and my trade ratios. */
+const etaOf = (c: Ctx, cost: Bag, hand: Bag = c.hand): number => etaRounds(cost, hand, c.rate, c.ratio, c.cfg.resources);
+
+/** How good a hand is: the best value per time over my goals (higher = closer to something good). */
+function handUtility(c: Ctx, hand: Bag): number {
+  let best = 0;
+  for (const o of goalOptions(c)) best = Math.max(best, o.value / (etaOf(c, o.g.cost, hand) + 1));
+  return best;
+}
+
+/**
+ * The build I am saving for: the best value per expected waiting time (JSettlers' "building speed
+ * estimate" idea). A city I can afford in one round beats a settlement five rounds away.
+ */
+function chooseGoal(c: Ctx): Goal | null {
+  const opts = goalOptions(c);
   if (!opts.length) return null;
   let best = opts[0];
-  let bs = Infinity;
+  let bs = -Infinity;
   for (const o of opts) {
-    const s = missing(c.hand, o.g.cost).n + o.w;
-    if (s < bs) {
+    const s = o.value / (etaOf(c, o.g.cost) + 1);
+    if (s > bs) {
       bs = s;
       best = o;
     }
   }
   return best.g;
 }
+
+/** Holding more than the discard limit: a 7 before my next turn costs half the hand. */
+const overLimit = (c: Ctx): boolean => bagTotal(c.hand) > c.cfg.discardLimit;
 
 /** Cards in hand not needed for the goal. */
 function surplus(c: Ctx, goal: Goal | null): Bag {
@@ -430,7 +615,7 @@ function scoreMain(c: Ctx, a: Action, goal: Goal | null, b: Board2): number {
       let s = 0;
       if (grabs) s += award;
       else if (holder !== c.me && myLen > b.routes[c.me] && myLen >= min - 2 && rival >= min - 1) s += award > 8 ? 8 : 1;
-      const reach = roadReach(c, a.e);
+      const reach = c.sea ? roadReach(c, a.e) : Math.max(roadPlan(c).byEdge[a.e] ?? 0, c.hl ? roadReach(c, a.e) : 0);
       if (!b.spots.length && (c.mine.supply.settlement ?? 0) > 0) s += reach > 0 ? 20 + reach : 1;
       else s += reach * 0.4;
       // Keep cards for the goal unless the road is clearly useful.
@@ -442,7 +627,8 @@ function scoreMain(c: Ctx, a: Action, goal: Goal | null, b: Board2): number {
       if (!goal || goal.what === 'card') return 30;
       const sp = surplus(c, goal);
       const spare = Object.entries(c.cfg.costs.card ?? {}).every(([r, n]) => (sp[r] ?? 0) >= n);
-      return spare ? 25 : -1;
+      // Over the discard limit a card is better than losing half the hand to a 7.
+      return spare ? 25 : overLimit(c) ? 6 * c.style.card : -1;
     }
     case 'playCard':
       return scoreCard(c, a, goal);
@@ -451,9 +637,14 @@ function scoreMain(c: Ctx, a: Action, goal: Goal | null, b: Board2): number {
       const { m, n } = missing(c.hand, goal.cost);
       const get = Object.keys(a.get)[0];
       const [give, k] = Object.entries(a.give)[0];
-      if (!((m[get] ?? 0) > 0)) return -1;
       const sp = surplus(c, goal);
       if ((sp[give] ?? 0) < k) return -1; // would eat into the goal
+      if (!((m[get] ?? 0) > 0)) {
+        // Over the discard limit: turn spare cards into something a later build needs.
+        if (!overLimit(c) || get === give) return -1;
+        const later = goalOptions(c).some((o) => (o.g.cost[get] ?? 0) > (c.hand[get] ?? 0) - (goal.cost[get] ?? 0));
+        return later ? 3 : -1;
+      }
       // Prefer trades that finish the goal now, and giving away the most redundant resource.
       return (n === 1 ? 30 : 12) + (sp[give] - k) * 0.5 - k;
     }
@@ -610,21 +801,47 @@ function setupRoad(c: Ctx, legal: Action[], at?: VertexId): Action {
   return best(c, legal, (a) => setupRoadScore(c, a, at), 'setupR');
 }
 
+/**
+ * How dangerous a player is: public points plus a guess at hidden ones (unplayed cards can be relics)
+ * and a little for a big hand (about to build).
+ */
+function threat(c: Ctx, p: PublicPlayer): number {
+  return p.publicVP + p.cardCount * 0.25 + (p.handCount >= 5 ? 0.3 : 0);
+}
+
+/** Weight for hurting player p: grows with their lead over me and sharply near the finish. */
+function targetWeight(c: Ctx, p: PublicPlayer | undefined): number {
+  if (!p) return 1;
+  const t = threat(c, p);
+  const lead = Math.max(0, t - vpOf(c, c.mine) + 1);
+  const close = t >= c.view.init.vpToWin - 2.5 ? 1.5 : 0;
+  return 1 + (lead * 0.35 + close) * c.style.aggro;
+}
+
 function blockerScore(c: Ctx, a: Action): number {
   const hex = (a as { hex: HexId }).hex;
   const p = pips(c.hexes[hex]?.token);
+  const r = resOf(c, hex);
   let sc = 0;
+  const victims = new Set<PlayerId>();
   for (const v of c.g.hexVertices[hex]) {
     const b = c.view.pieces.buildings[v];
     if (!b) continue;
-    const w = (c.cfg.buildingYield[b.kind] ?? 1) * Math.max(p, 0.5);
+    const w = (c.cfg.buildingYield[b.kind] ?? 1) * Math.max(p, 0.5) * (r ? resWeight(c, r) : 1);
     if (b.owner === c.me) sc -= w * 4;
     else {
       const o = c.view.players.find((x) => x.id === b.owner);
-      sc += w * (1 + (o ? o.publicVP : 0) / 4) + (o?.handCount ? 1.5 : 0);
+      sc += w * targetWeight(c, o);
+      if (o?.handCount) victims.add(o.id);
     }
   }
-  return sc;
+  // Something to steal (from the best victim) is worth a card.
+  let steal = 0;
+  for (const id of victims) {
+    const o = c.view.players.find((x) => x.id === id)!;
+    steal = Math.max(steal, 1.5 + Math.min(o.handCount, 8) * 0.15);
+  }
+  return sc + steal;
 }
 
 function moveBlocker(c: Ctx, legal: Action[]): Action {
@@ -634,7 +851,7 @@ function moveBlocker(c: Ctx, legal: Action[]): Action {
 function stealScore(c: Ctx, a: Action): number {
   const p = c.view.players.find((x) => x.id === (a as { target: PlayerId }).target);
   if (!p) return -100;
-  return p.publicVP * 2 + Math.min(p.handCount, 8) * 0.5 + (p.handCount ? 3 : -10);
+  return targetWeight(c, p) * 2 + Math.min(p.handCount, 8) * 0.5 + (p.handCount ? 3 : -10);
 }
 
 function steal(c: Ctx, legal: Action[]): Action {
@@ -650,7 +867,9 @@ function discard(c: Ctx, owed: number): Action {
     let bs = -Infinity;
     for (const r of Object.keys(hand)) {
       if (!(hand[r] > 0)) continue;
-      const s = hand[r] - (goal?.cost[r] ?? 0) * 1.5 - resWeight(c, r);
+      // Keep the hand that stays closest to my builds; break ties by the old card-count rule.
+      const left = { ...hand, [r]: hand[r] - 1 };
+      const s = handUtility(c, left) * 20 + (hand[r] - (goal?.cost[r] ?? 0) * 1.5 - resWeight(c, r)) * 0.05;
       if (s > bs) {
         bs = s;
         pick = r;
@@ -674,8 +893,17 @@ function respondToOffer(c: Ctx): Action | null {
   const gain = bagValue(c, t.give, goal, 1);
   const loss = bagValue(c, t.get, goal, -1);
   const leads = from.publicVP >= leaderVP(c) && from.publicVP > vpOf(c, c.mine) ? 0.4 : 0;
+  // Does the trade bring my own builds closer (value per time, relative)?
+  const after = { ...c.hand };
+  for (const [r, n] of Object.entries(t.give)) after[r] = (after[r] ?? 0) + n;
+  for (const [r, n] of Object.entries(t.get)) after[r] = (after[r] ?? 0) - n;
+  const u0 = handUtility(c, c.hand);
+  const speed = u0 > 0 ? (handUtility(c, after) - u0) / u0 : 0;
+  // Helping the player in the lead costs more the closer they are to winning.
+  const help = (targetWeight(c, from) - 1) * 0.25;
   const jitter = (noise(c, 'resp') - 0.5) * c.lvl.noise * 0.2;
-  return { t: 'respondTrade', player: c.me, accept: gain - loss - leads + jitter > c.lvl.margin };
+  const margin = c.lvl.margin - (c.style.trade - 1) * 0.25;
+  return { t: 'respondTrade', player: c.me, accept: gain - loss + speed * 2 - leads - help + jitter > margin };
 }
 
 function manageOwnOffer(c: Ctx, opts: BotOptions): Action | null {
@@ -709,24 +937,37 @@ function turnLog(c: Ctx): PlayerView['log'] {
   return log.slice(i + 1);
 }
 
-/** Offer at most one 1-for-1 trade per turn toward the goal. */
+/**
+ * Offer at most one trade per turn toward the goal: 1 card for 1, or 2 for 1 when that still beats my
+ * bank or harbor rate. Picks the offer that brings my builds closest (handUtility), skipping offers
+ * the table refused recently.
+ */
 function maybeOffer(c: Ctx, goal: Goal | null, legal: Action[]): Action | null {
   if (!goal || !legal.some((a) => a.t === 'offerTrade')) return null;
   const { m, n } = missing(c.hand, goal.cost);
-  if (n === 0 || n > 2) return null;
+  if (n === 0 || n > 3) return null;
   if (turnLog(c).some((l) => l.action.t === 'offerTrade' && l.action.player === c.me)) return null;
-  if (noise(c, 'offer') > c.lvl.trade) return null;
+  if (noise(c, 'offer') > Math.min(1, c.lvl.trade * c.style.trade)) return null;
+  // Nobody to trade with but players about to win: do not offer.
+  if (c.view.players.every((p) => p.id === c.me || threat(c, p) >= c.view.init.vpToWin - 2)) return null;
   const sp = surplus(c, goal);
-  const need = Object.keys(m).sort((x, y) => m[y] - m[x])[0];
-  // Do not pester the table with an offer everybody just turned down (it came back each turn).
   const refused = recentlyRefused(c);
-  let give: string | null = null;
-  for (const r of c.cfg.resources) {
-    if (r === need || (sp[r] ?? 0) < 1 || refused.has(`${r}>${need}`)) continue;
-    if (!give || sp[r] > sp[give]) give = r;
+  const u0 = handUtility(c, c.hand);
+  let best: { give: Bag; get: Bag; u: number } | null = null;
+  for (const need of Object.keys(m)) {
+    for (const r of c.cfg.resources) {
+      if (r === need || (sp[r] ?? 0) < 1 || refused.has(`${r}>${need}`)) continue;
+      for (const k of [1, 2]) {
+        if ((sp[r] ?? 0) < k || (k === 2 && (c.ratio[r] ?? 4) <= 2)) continue;
+        const after = { ...c.hand, [r]: (c.hand[r] ?? 0) - k, [need]: (c.hand[need] ?? 0) + 1 };
+        // A 2-for-1 must be clearly better than the 1-for-1 to be worth asking for.
+        const u = handUtility(c, after) - (k - 1) * 0.02 + (sp[r] ?? 0) * 0.001;
+        if (u > u0 && (!best || u > best.u)) best = { give: { [r]: k }, get: { [need]: 1 }, u };
+      }
+    }
   }
-  if (!give) return null;
-  return { t: 'offerTrade', player: c.me, give: { [give]: 1 }, get: { [need]: 1 } };
+  if (!best) return null;
+  return { t: 'offerTrade', player: c.me, give: best.give, get: best.get };
 }
 
 /** How many of the bot's own past turns an unanswered (cancelled) 1:1 offer stays "refused". */
@@ -763,7 +1004,40 @@ function recentlyRefused(c: Ctx): Set<string> {
  * Pick the bot's next action from its own view and its legal actions, or null when the bot has
  * nothing to do right now (not its move, or waiting for answers to its own trade offer).
  */
-function makeCtx(view: PlayerView, level: BotLevel): Ctx | null {
+/**
+ * The personality a bot plays with when none is given: picked from the board (fixed for the whole
+ * game) and the seat, so bots at one table differ and replays stay reproducible.
+ */
+export function defaultStyle(view: Pick<PlayerView, 'board'>, id: PlayerId): Style {
+  const key = view.board.hexes.map((h) => `${h.terrain}${h.token ?? ''}`).join(',');
+  return STYLES[Math.floor(hash(`${key}|${id}`) * STYLES.length)];
+}
+
+/** Board scarcity per resource: (average pips / its pips)^0.5, clamped. */
+function scarcityOf(view: PlayerView, cfg: RulesConfig): Record<string, number> {
+  const tot: Record<string, number> = {};
+  for (const h of view.board.hexes) {
+    const r = cfg.terrainResource[h.terrain];
+    if (r) tot[r] = (tot[r] ?? 0) + pips(h.token);
+  }
+  const core = cfg.resources.filter((r) => tot[r]);
+  const avg = core.reduce((a, r) => a + tot[r], 0) / Math.max(1, core.length);
+  const out: Record<string, number> = {};
+  for (const r of core) out[r] = Math.min(1.3, Math.max(0.8, Math.sqrt(avg / tot[r])));
+  return out;
+}
+
+/** My trade ratio per resource: the bank rate, improved by harbors at my buildings. */
+function ratiosOf(view: PlayerView, me: PlayerId, cfg: RulesConfig): Record<string, number> {
+  const out: Record<string, number> = Object.fromEntries(cfg.resources.map((r) => [r, cfg.bankRate]));
+  for (const hb of view.board.harbors) {
+    if (!hb.vertices.some((v) => view.pieces.buildings[v]?.owner === me)) continue;
+    for (const r of cfg.resources) if (hb.kind === 'any' || hb.kind === r) out[r] = Math.min(out[r], hb.ratio);
+  }
+  return out;
+}
+
+function makeCtx(view: PlayerView, level: BotLevel, styleId?: string): Ctx | null {
   const me = view.viewer;
   const mine = me ? view.players.find((p) => p.id === me) : undefined;
   if (!me || !mine) return null;
@@ -777,7 +1051,13 @@ function makeCtx(view: PlayerView, level: BotLevel): Ctx | null {
   const sc = view.init.options?.scenario;
   const landfallVP = typeof sc === 'string' ? SCENARIOS[sc]?.landfall ?? 0 : 0;
   const sea = seaCtx(view, me, base.g, landfallVP);
-  return { ...base, prod: production(base, me), sea, hl: hlInfo(view, me) };
+  const prod = production(base, me);
+  const rate: Bag = {};
+  for (const [r, n] of Object.entries(prod)) rate[r] = (n * view.players.length) / 36;
+  return {
+    ...base, prod, sea, hl: hlInfo(view, me), rate, ratio: ratiosOf(view, me, cfg),
+    style: styleId ? styleById(styleId) : defaultStyle(view, me), scarcity: scarcityOf(view, cfg),
+  };
 }
 
 /** Gold-mine picks: what my goal still needs, else my weakest resources. */
@@ -817,7 +1097,7 @@ export function rankActions(view: PlayerView, legal: Action[]): { action: Action
 
 export function decide(view: PlayerView, legal: Action[], opts: BotOptions = {}): Action | null {
   if (view.winner || !legal.length) return null;
-  const c = makeCtx(view, opts.level ?? 'normal');
+  const c = makeCtx(view, opts.level ?? 'normal', opts.style);
   if (!c) return null;
   const me = c.me;
   const ph = view.phase;

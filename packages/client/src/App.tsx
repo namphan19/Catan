@@ -10,6 +10,7 @@ import {
   botTradeWaitMs,
   applyAction,
   createGame,
+  defaultStyle,
   getEventsView,
   getLegalActions,
   getPlayerView,
@@ -87,6 +88,14 @@ function GameApp() {
   // (hot-seat only; the online client lets the server decide who acts)
   const legal = useMemo(() => (state && actor ? getLegalActions(state, actor) : []), [state, actor]);
   const view = useMemo(() => (state && actor ? getPlayerView(state, actor) : null), [state, actor]);
+  // A bot's personality (picked by the engine from the board and the seat) follows its name.
+  const board = state?.board;
+  const shownNames = useMemo<Record<PlayerId, string>>(() => {
+    if (!board) return names;
+    const out = { ...names };
+    for (const id of Object.keys(bots)) out[id] = `${names[id] ?? id} · ${t(`style_${defaultStyle({ board }, id).id}`)}`;
+    return out;
+  }, [names, bots, board, t]);
   const validate = useCallback(
     (a: Action) => (state ? validateAction(state, a) : { ok: false, code: 'NO_GAME', message: 'No game.' }),
     [state],
@@ -294,7 +303,7 @@ function GameApp() {
   if (mode === 'hotseat' && state && view) {
     return (
       <HotseatShell
-        names={names}
+        names={shownNames}
         view={view}
         legal={legal}
         onAction={doAction}

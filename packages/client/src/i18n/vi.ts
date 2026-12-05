@@ -447,6 +447,13 @@ export const vi: Record<string, string> = {
   bot_hard: 'Khó',
   bot_expert: 'Siêu khó',
   bot_name: 'Bot {n} ({level})',
+  // Bot personalities (engine bot/plan.ts STYLES), shown after a bot's name during the game.
+  style_balanced: 'Cân bằng',
+  style_builder: 'Thợ xây',
+  style_tycoon: 'Đại gia',
+  style_warlord: 'Tướng quân',
+  style_merchant: 'Thương nhân',
+  style_roadbaron: 'Vua đường',
   home_seatKind: 'Ai điều khiển ghế {n}',
   home_seatHuman: 'Người chơi',
   home_needHuman: 'Cần ít nhất một ghế là người chơi.',
